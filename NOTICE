@@ -1,0 +1,13 @@
+Third-Party Notices for toolbox (com.cikuya.toolbox)
+====================================================
+
+The built-in terminal module in this project incorporates source code and resources from
+Android Terminal Emulator (https://github.com/jackpal/Android-Terminal-Emulator) and
+related upstream contributors, licensed under the Apache License, Version 2.0:
+
+- Copyright (C) 2007-2011 The Android Open Source Project
+- Copyright (C) 2011-2014 Jack Palevich
+- Copyright (C) 2011-2015 Steven Luo
+- Copyright (C) 2012 The CyanogenMod Project
+
+Individual file copyright headers and license notices are preserved in the source tree.

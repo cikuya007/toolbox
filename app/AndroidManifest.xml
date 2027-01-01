@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.cikuya.toolbox"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+
+    <uses-sdk
+        android:minSdkVersion="21"
+        android:targetSdkVersion="36" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.ACCESS_SUPERUSER" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <permission
+        android:name="com.cikuya.toolbox.permission.LAUNCH_FLOATING"
+        android:protectionLevel="signature" />
+
+    <queries>
+        <package android:name="com.cikuya.launcher" />
+        <package android:name="com.cikuya.keyboard" />
+        <package android:name="com.cikuya.notepad" />
+        <package android:name="com.cikuya.browser" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:extractNativeLibs="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:host="*" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/xapk-package-archive" />
+                <data android:mimeType="application/vnd.apkm" />
+                <data android:mimeType="application/xapk" />
+                <data android:mimeType="application/x-xapk" />
+                <data android:mimeType="application/vnd.xapk" />
+                <data android:mimeType="application/apks" />
+                <data android:mimeType="application/x-apks" />
+                <data android:mimeType="application/vnd.apks" />
+                <data android:mimeType="application/x-apkm" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:host="*" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:pathSuffix=".xapk" />
+                <data android:pathSuffix=".apks" />
+                <data android:pathSuffix=".apkm" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.cikuya.terminal.Term"
+            android:configChanges="keyboard|keyboardHidden|orientation"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <activity
+            android:name="com.cikuya.terminal.TermPreferences"
+            android:exported="false"
+            android:label="@string/preferences"
+            android:theme="@style/Theme" />
+
+        <activity
+            android:name="com.cikuya.terminal.WindowList"
+            android:exported="false"
+            android:label="@string/window_list"
+            android:theme="@style/Theme" />
+
+        <service
+            android:name="com.cikuya.terminal.TermService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps interactive terminal shell sessions alive in the background." />
+        </service>
+
+        <provider
+            android:name=".ApkFileProvider"
+            android:authorities="com.cikuya.toolbox.provider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <service
+            android:name=".RotationService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintains landscape screen orientation lock via a zero-size overlay window." />
+        </service>
+
+        <receiver
+            android:name=".PackageInstallReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".FloatingLaunchReceiver"
+            android:exported="true"
+            android:permission="com.cikuya.toolbox.permission.LAUNCH_FLOATING">
+            <intent-filter>
+                <action android:name="com.cikuya.toolbox.ACTION_LAUNCH_FLOATING" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Toolbox</string>
+    <string name="subtitle">GitHub Releases • 4 Apps</string>
+    <string name="install_all">Install All</string>
+    <string name="refresh">Refresh</string>
+</resources>

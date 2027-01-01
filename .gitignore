@@ -1,0 +1,22 @@
+# Build outputs
+build/
+dist/
+*.apk
+*.idsig
+
+# Signing secrets (never commit!)
+*.jks
+*.keystore
+keystore.properties
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Keystore backups
+*.bak
+*.jks.*
+*.keystore.*
+keystore.properties.bak

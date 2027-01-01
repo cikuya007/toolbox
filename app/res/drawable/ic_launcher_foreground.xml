@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle Material drop shadow -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M35.5,42.5 L72.5,42.5 C75.54,42.5 78,44.96 78,48 L78,70.5 C78,73.54 75.54,76 72.5,76 L35.5,76 C32.46,76 30,73.54 30,70.5 L30,48 C30,44.96 32.46,42.5 35.5,42.5 Z" />
+
+    <!-- Handle arch -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43,42 L43,35.8 C43,33.7 44.7,32 46.8,32 L61.2,32 C63.3,32 65,33.7 65,35.8 L65,42"
+        android:strokeWidth="5.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Top lid (crisp pure white) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35.5,40.5 L72.5,40.5 C75.54,40.5 78,42.96 78,46 L78,52.8 L30,52.8 L30,46 C30,42.96 32.46,40.5 35.5,40.5 Z" />
+
+    <!-- Bottom body (subtle cool-white tint for Material depth) -->
+    <path
+        android:fillColor="#EEF2F6"
+        android:pathData="M30,55.4 L78,55.4 L78,69 C78,72.04 75.54,74.5 72.5,74.5 L35.5,74.5 C32.46,74.5 30,72.04 30,69 Z" />
+
+    <!-- Center latch outer ring (matches seam gradient color) -->
+    <path
+        android:fillColor="#E64A3F"
+        android:pathData="M50.5,49.4 L57.5,49.4 C59.05,49.4 60.3,50.65 60.3,52.2 L60.3,56.0 C60.3,57.55 59.05,58.8 57.5,58.8 L50.5,58.8 C48.95,58.8 47.7,57.55 47.7,56.0 L47.7,52.2 C47.7,50.65 48.95,49.4 50.5,49.4 Z" />
+
+    <!-- Center latch inner button -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51.3,51.7 L56.7,51.7 C57.47,51.7 58.1,52.33 58.1,53.1 L58.1,55.1 C58.1,55.87 57.47,56.5 56.7,56.5 L51.3,56.5 C50.53,56.5 49.9,55.87 49.9,55.1 L49.9,53.1 C49.9,52.33 50.53,51.7 51.3,51.7 Z" />
+</vector>
