@@ -141,7 +141,7 @@ public class RotationService extends Service {
                 ? "Portrait lock active"
                 : "Landscape lock active";
 
-        builder.setSmallIcon(R.mipmap.ic_launcher)
+        builder.setSmallIcon(R.drawable.ic_stat_toolbox)
                 .setContentTitle("Toolbox")
                 .setContentText(text)
                 .setContentIntent(pi)

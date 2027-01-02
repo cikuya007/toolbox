@@ -94,7 +94,6 @@ public class MainActivity extends Activity {
     private TextView tvSubtitle;
     private TextView tvSuiteSubtitle;
     private TextView tvHomeFooter;
-    private TextView btnRootBadge;
     private Button btnInstallAll;
     private ImageButton btnRefresh;
     private LinearLayout aioGroupA;
@@ -159,7 +158,6 @@ public class MainActivity extends Activity {
         tvSubtitle = findViewById(R.id.tv_subtitle);
         tvSuiteSubtitle = findViewById(R.id.tv_suite_subtitle);
         tvHomeFooter = findViewById(R.id.tv_home_footer);
-        btnRootBadge = findViewById(R.id.btn_root_badge);
         btnInstallAll = findViewById(R.id.btn_install_all);
         btnRefresh = findViewById(R.id.btn_refresh);
         aioGroupA = findViewById(R.id.aio_group_a);
@@ -347,12 +345,15 @@ public class MainActivity extends Activity {
             }
         });
 
-        btnRootBadge.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showRootAccessDialog(true);
-            }
-        });
+        View homeTitleBlock = findViewById(R.id.home_title_block);
+        if (homeTitleBlock != null) {
+            homeTitleBlock.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showRootAccessDialog(true);
+                }
+            });
+        }
 
         int initialTab = TAB_HOME;
         if (savedInstanceState != null) {
@@ -414,8 +415,12 @@ public class MainActivity extends Activity {
     }
 
     private void updateNavigationLayout() {
-        boolean wide = isWideLandscape();
-        updateAioGridLayout(wide);
+        updateNavigationLayout(getResources().getConfiguration());
+    }
+
+    private void updateNavigationLayout(Configuration cfg) {
+        boolean wide = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp >= 640;
+        updateAioGridLayout(wide, cfg);
         if (wide != lastBuiltWide) {
             lastBuiltWide = wide;
             buildCards();
@@ -426,15 +431,39 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void updateAioGridLayout(boolean landscape) {
+    private void updateAioGridLayout(boolean landscape, Configuration cfg) {
         if (aioGroupA == null || aioGroupB == null
                 || aioRow1 == null || aioRow2 == null
                 || aioRow3 == null || aioRow4 == null) {
             return;
         }
         float d = getResources().getDisplayMetrics().density;
-        int gap = (int) (12 * d);
+        boolean compact = !landscape && cfg.screenHeightDp > 0 && cfg.screenHeightDp < 700;
+
+        int gap = (int) ((compact ? 8 : 12) * d);
         int halfGap = gap / 2;
+
+        View aioGrid = findViewById(R.id.aio_grid);
+        if (aioGrid != null) {
+            int ph = (int) ((compact ? 12 : 16) * d);
+            int pt = (int) ((compact ? 8 : 14) * d);
+            int pb = (int) ((compact ? 6 : 10) * d);
+            aioGrid.setPadding(ph, pt, ph, pb);
+        }
+        View homeHeader = findViewById(R.id.home_header);
+        if (homeHeader != null) {
+            int ph = (int) (18 * d);
+            int pt = (int) ((compact ? 10 : 16) * d);
+            int pb = (int) ((compact ? 8 : 12) * d);
+            homeHeader.setPadding(ph, pt, ph, pb);
+        }
+        if (tvHomeFooter != null) {
+            tvHomeFooter.setPadding(0, (int) ((compact ? 2 : 4) * d), 0, (int) ((compact ? 8 : 14) * d));
+        }
+
+        LinearLayout.LayoutParams gbLp = (LinearLayout.LayoutParams) aioGroupB.getLayoutParams();
+        gbLp.topMargin = gap;
+        aioGroupB.setLayoutParams(gbLp);
 
         aioGroupA.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         aioGroupB.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -443,6 +472,46 @@ public class MainActivity extends Activity {
         applyRowLayout(aioRow2, landscape, true, halfGap, gap);
         applyRowLayout(aioRow3, landscape, false, halfGap, gap);
         applyRowLayout(aioRow4, landscape, true, halfGap, gap);
+
+        int badgePx = (int) ((compact ? 52 : 76) * d);
+        int iconPx = (int) ((compact ? 28 : 40) * d);
+        int labelGapPx = (int) ((compact ? 7 : 16) * d);
+        int padPx = (int) ((compact ? 8 : 12) * d);
+        float labelSp = compact ? 14f : 18f;
+        int minHPx = (int) ((compact ? 0 : 110) * d);
+        int[] tileIds = {
+                R.id.tile_multi, R.id.tile_clone, R.id.tile_xapk, R.id.tile_suite,
+                R.id.tile_apps, R.id.tile_debloat, R.id.tile_display, R.id.tile_terminal
+        };
+        for (int id : tileIds) {
+            View v = findViewById(id);
+            if (!(v instanceof LinearLayout)) continue;
+            LinearLayout tile = (LinearLayout) v;
+            tile.setMinimumHeight(minHPx);
+            tile.setPadding(padPx, padPx, padPx, padPx);
+            if (tile.getChildCount() >= 2) {
+                View badge = tile.getChildAt(0);
+                LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) badge.getLayoutParams();
+                blp.width = badgePx;
+                blp.height = badgePx;
+                badge.setLayoutParams(blp);
+                if (badge instanceof android.view.ViewGroup && ((android.view.ViewGroup) badge).getChildCount() > 0) {
+                    View icon = ((android.view.ViewGroup) badge).getChildAt(0);
+                    android.view.ViewGroup.LayoutParams ilp = icon.getLayoutParams();
+                    ilp.width = iconPx;
+                    ilp.height = iconPx;
+                    icon.setLayoutParams(ilp);
+                }
+                View lbl = tile.getChildAt(1);
+                if (lbl instanceof TextView) {
+                    TextView tv = (TextView) lbl;
+                    tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, labelSp);
+                    LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) tv.getLayoutParams();
+                    tlp.topMargin = labelGapPx;
+                    tv.setLayoutParams(tlp);
+                }
+            }
+        }
     }
 
     private void applyRowLayout(LinearLayout row, boolean landscape, boolean isSecond, int halfGap, int gap) {
@@ -544,12 +613,22 @@ public class MainActivity extends Activity {
             DisplayHelper.syncRotationService(this, true);
         }
         restorePendingConfirmDialogIfAny();
+        LocalFilePicker.notifyStoragePermissionChanged();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == LocalFilePicker.REQ_STORAGE_PERMISSION) {
+            LocalFilePicker.notifyStoragePermissionChanged();
+        }
     }
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        updateNavigationLayout();
+        updateNavigationLayout(newConfig);
+        updateSubtitle();
         if (multiTab != null) multiTab.onOrientationChanged();
         if (displayTab != null) displayTab.onOrientationChanged();
         if (activeDisplayDialog != null && activeDisplayDialog.isShowing()) {
@@ -1114,7 +1193,18 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {
         }
         if (tvSubtitle != null) {
-            tvSubtitle.setText(ds.portraitWidth + "×" + ds.portraitHeight + " · " + ds.dpi + " DPI · " + fps + " FPS");
+            String base = ds.portraitWidth + "×" + ds.portraitHeight + " · " + ds.dpi + " DPI · " + fps + " FPS";
+            if (rootChecked && rootAvailable) {
+                android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(base + " · Root");
+                int start = sb.length() - 4;
+                sb.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#2ECC71")),
+                        start, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        start, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                tvSubtitle.setText(sb);
+            } else {
+                tvSubtitle.setText(base);
+            }
         }
         if (tvSuiteSubtitle != null) {
             int installed = 0;
@@ -1122,24 +1212,6 @@ public class MainActivity extends Activity {
                 if (a.installed) installed++;
             }
             tvSuiteSubtitle.setText(installed + " of " + apps.size() + " installed");
-        }
-        String badgeText;
-        int badgeColor;
-        if (!rootChecked) {
-            badgeText = "Checking...";
-            badgeColor = Color.parseColor("#8A909E");
-        } else if (rootAvailable) {
-            badgeText = "● Root";
-            badgeColor = Color.parseColor("#2ECC71");
-        } else {
-            badgeText = "Manual";
-            badgeColor = Color.parseColor("#8A909E");
-        }
-        int badgeBg = rootAvailable ? R.drawable.bg_pill_applied : R.drawable.bg_pill_std;
-        if (btnRootBadge != null) {
-            btnRootBadge.setText(badgeText);
-            btnRootBadge.setTextColor(badgeColor);
-            btnRootBadge.setBackgroundResource(badgeBg);
         }
         if (tvHomeFooter != null) {
             String ver = "v1.0.0";

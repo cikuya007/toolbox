@@ -97,11 +97,55 @@ final class LocalFilePicker {
         }
     }
 
+    static final int REQ_STORAGE_PERMISSION = 4103;
     private static final ExecutorService SCAN_EXEC = Executors.newSingleThreadExecutor();
     private static final ExecutorService ICON_EXEC = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<String, Drawable> ICON_CACHE = new HashMap<>();
     private static final Map<String, String> LABEL_CACHE = new HashMap<>();
+    private static Runnable activeReloadCallback = null;
+
+    static boolean hasStoragePermission(Context context) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Environment.isExternalStorageManager();
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            return context.checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE")
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    static void requestStoragePermission(Activity activity) {
+        if (activity == null || activity.isFinishing()) return;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+                return;
+            } catch (Exception ignored) {
+            }
+            try {
+                activity.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Exception ignored) {
+            }
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                activity.requestPermissions(
+                        new String[]{"android.permission.READ_EXTERNAL_STORAGE"},
+                        REQ_STORAGE_PERMISSION);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    static void notifyStoragePermissionChanged() {
+        final Runnable cb = activeReloadCallback;
+        if (cb != null) {
+            MAIN.post(cb);
+        }
+    }
 
     private LocalFilePicker() {
     }
@@ -309,6 +353,28 @@ final class LocalFilePicker {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         statusLp.topMargin = (int) (8 * d);
         container.addView(tvStatus, statusLp);
+
+        final android.widget.Button btnGrant = new android.widget.Button(activity);
+        btnGrant.setText("Grant Storage Access");
+        btnGrant.setAllCaps(false);
+        btnGrant.setTextSize(12.5f);
+        btnGrant.setTypeface(null, android.graphics.Typeface.BOLD);
+        btnGrant.setTextColor(Color.parseColor("#090A0C"));
+        btnGrant.setBackgroundResource(R.drawable.bg_btn_primary);
+        if (Build.VERSION.SDK_INT >= 21) btnGrant.setStateListAnimator(null);
+        btnGrant.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
+        btnGrant.setMinimumHeight(0);
+        btnGrant.setVisibility(View.GONE);
+        LinearLayout.LayoutParams grantLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (36 * d));
+        grantLp.topMargin = (int) (8 * d);
+        container.addView(btnGrant, grantLp);
+        btnGrant.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                requestStoragePermission(activity);
+            }
+        });
 
         final ListView lv = new ListView(activity);
         lv.setDivider(new ColorDrawable(Color.parseColor("#1E2128")));
@@ -540,11 +606,13 @@ final class LocalFilePicker {
 
                                 if (loaded.isEmpty() && !usedRoot[0]
                                         && !RootInstaller.checkRootIfAllowed(activity)
-                                        && Build.VERSION.SDK_INT >= 30
-                                        && !Environment.isExternalStorageManager()) {
-                                    Toast.makeText(activity,
-                                            "Grant storage access or Root to scan files",
-                                            Toast.LENGTH_LONG).show();
+                                        && !hasStoragePermission(activity)) {
+                                    tvStatus.setText("Storage permission required to scan files");
+                                    btnGrant.setVisibility(View.VISIBLE);
+                                    lv.setVisibility(View.GONE);
+                                } else {
+                                    btnGrant.setVisibility(View.GONE);
+                                    lv.setVisibility(View.VISIBLE);
                                 }
                             }
                         });
@@ -625,13 +693,8 @@ final class LocalFilePicker {
                                 if (resultFile == null) {
                                     lv.setEnabled(true);
                                     tvStatus.setText("Cannot read " + e.name);
-                                    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-                                        try {
-                                            Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                                    Uri.parse("package:" + activity.getPackageName()));
-                                            activity.startActivity(i);
-                                        } catch (Exception ignored) {
-                                        }
+                                    if (!hasStoragePermission(activity)) {
+                                        requestStoragePermission(activity);
                                     }
                                     Toast.makeText(activity, "Cannot read selected file", Toast.LENGTH_SHORT).show();
                                     return;
@@ -651,6 +714,20 @@ final class LocalFilePicker {
         });
 
         refreshPills.run();
+        activeReloadCallback = new Runnable() {
+            @Override
+            public void run() {
+                if (!activity.isFinishing() && dialog.isShowing()) {
+                    loadContent.run();
+                }
+            }
+        };
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                activeReloadCallback = null;
+            }
+        });
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
             @Override
             public void onShow(DialogInterface d) {

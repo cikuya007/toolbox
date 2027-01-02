@@ -14,6 +14,7 @@
 
         <!-- Slim Top Header -->
         <LinearLayout
+            android:id="@+id/home_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -30,61 +31,37 @@
                 android:src="@mipmap/ic_launcher" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/home_title_block"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="12dp"
+                android:layout_marginRight="10dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
                 android:orientation="vertical">
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/tv_home_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tv_home_title"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/app_name"
-                        android:textColor="@color/text_primary"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/btn_root_badge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="9dp"
-                        android:background="@drawable/bg_pill_applied"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:paddingLeft="9dp"
-                        android:paddingRight="9dp"
-                        android:paddingTop="3dp"
-                        android:paddingBottom="3dp"
-                        android:text="Checking..."
-                        android:textColor="@color/accent"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                    android:text="@string/app_name"
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_subtitle"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="1.5dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:singleLine="true"
                     android:text="Loading..."
                     android:textColor="@color/text_secondary"
-                    android:textSize="9.5sp" />
+                    android:textSize="11sp" />
             </LinearLayout>
-
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
 
             <ImageButton
                 android:id="@+id/btn_about_icon"
@@ -148,7 +125,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -189,7 +166,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -239,7 +216,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -280,7 +257,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -339,7 +316,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -380,7 +357,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -430,7 +407,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -471,7 +448,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:minHeight="110dp"
+                            android:minHeight="0dp"
                             android:orientation="vertical"
                             android:padding="12dp">
 
@@ -512,7 +489,7 @@
             android:gravity="center"
             android:paddingTop="4dp"
             android:paddingBottom="14dp"
-            android:text="v1.0.0"
+            android:text="v1.0.1"
             android:textColor="@color/text_muted"
             android:textSize="11.5sp" />
     </LinearLayout>

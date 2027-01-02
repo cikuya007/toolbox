@@ -503,7 +503,7 @@ final class AboutTab {
             Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
                     ? new Notification.Builder(activity, NOTIF_CHANNEL_ID)
                     : new Notification.Builder(activity);
-            b.setSmallIcon(R.drawable.ic_stat_service_notification_icon)
+            b.setSmallIcon(R.drawable.ic_stat_toolbox)
                     .setContentTitle("Toolbox Update Available")
                     .setContentText("Version v" + remoteVer + " is ready on GitHub")
                     .setContentIntent(pi)

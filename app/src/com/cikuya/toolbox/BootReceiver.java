@@ -3,10 +3,9 @@ package com.cikuya.toolbox;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 public class BootReceiver extends BroadcastReceiver {
-    private static final long BOOT_DISPLAY_DELAY_MS = 5500L;
-
     @Override
     public void onReceive(final Context context, Intent intent) {
         if (intent == null) return;
@@ -33,43 +32,41 @@ public class BootReceiver extends BroadcastReceiver {
             DisplayHelper.syncRotationService(context, true);
         }
 
-        // Re-apply rotation & display settings in background
-        final PendingResult pending = goAsync();
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    boolean hasRoot = RootInstaller.checkRootIfAllowed(context);
-
-                    if (needDisplay) {
-                        // Wait briefly so VM/cloud-phone boot scripts finish resetting display
-                        try {
-                            Thread.sleep(BOOT_DISPLAY_DELAY_MS);
-                        } catch (InterruptedException ignored) {
-                        }
-                        DisplayHelper.DisplayState cur = DisplayHelper.getCurrentDisplay(context);
-                        int tw = savedDisp[0];
-                        int th = savedDisp[1];
-                        int td = savedDisp[2];
-                        boolean needsChange = (cur.portraitWidth != tw || cur.portraitHeight != th || cur.dpi != td);
-                        if (needsChange) {
-                            DisplayHelper.Result dr = DisplayHelper.apply(context, tw, th, td, hasRoot);
-                            if (dr.success) {
-                                DisplayHelper.applyAnimationScales(context, hasRoot);
-                                if (hasRoot && dr.instant) {
-                                    DisplayHelper.restartSystemUi();
-                                }
+        // Delegate multi-checkpoint restore (~15s) to BootRestoreService so we don't hit
+        // BroadcastReceiver's ~10s goAsync() limit or lose races against cloud-phone resets.
+        Intent svc = new Intent(context, BootRestoreService.class);
+        svc.putExtra(BootRestoreService.EXTRA_NEED_DISPLAY, needDisplay);
+        svc.putExtra(BootRestoreService.EXTRA_NEED_ROTATION, needRotation);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svc);
+            } else {
+                context.startService(svc);
+            }
+        } catch (Throwable t) {
+            // Fallback single-shot inside goAsync() if a ROM blocks service launch at boot
+            final PendingResult pending = goAsync();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        boolean hasRoot = RootInstaller.checkRootIfAllowed(context);
+                        if (needDisplay) {
+                            DisplayHelper.Result dr = DisplayHelper.apply(
+                                    context, savedDisp[0], savedDisp[1], savedDisp[2], hasRoot);
+                            if (dr.success && hasRoot && dr.instant) {
+                                DisplayHelper.applyAnimationScales(context, true);
+                                DisplayHelper.restartSystemUi();
                             }
                         }
+                        if (needRotation) {
+                            DisplayHelper.applySystemRotation(context, rotMode, hasRoot);
+                        }
+                    } finally {
+                        pending.finish();
                     }
-
-                    if (needRotation) {
-                        DisplayHelper.applySystemRotation(context, rotMode, hasRoot);
-                    }
-                } finally {
-                    pending.finish();
                 }
-            }
-        }).start();
+            }).start();
+        }
     }
 }
