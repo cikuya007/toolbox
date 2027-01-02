@@ -33,10 +33,6 @@ final class AxmlPatcher {
     private AxmlPatcher() {
     }
 
-    static byte[] patchManifest(byte[] axml, String oldPkg, String newPkg, String newLabel) throws Exception {
-        return patchManifest(axml, oldPkg, newPkg, newLabel, false);
-    }
-
     static byte[] patchManifest(byte[] axml, String oldPkg, String newPkg, String newLabel,
                                 boolean forceLandscape) throws Exception {
         if (axml == null || axml.length < 8) {

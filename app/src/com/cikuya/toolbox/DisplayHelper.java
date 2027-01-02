@@ -107,14 +107,6 @@ public class DisplayHelper {
                 .apply();
     }
 
-    public static boolean isLandscapeLocked(Context context) {
-        return getRotationMode(context) == ROTATION_LANDSCAPE;
-    }
-
-    public static void setLandscapeLockedPref(Context context, boolean locked) {
-        setRotationModePref(context, locked ? ROTATION_LANDSCAPE : ROTATION_AUTO);
-    }
-
     public static int getSavedDisplayPreset(Context context) {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getInt(KEY_DISPLAY_PRESET, 0);

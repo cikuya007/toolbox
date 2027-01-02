@@ -13,7 +13,6 @@ import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -26,11 +25,9 @@ import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -51,14 +48,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class AppsTab {
-    private static final int FILTER_ALL = 0;
     private static final int FILTER_ENABLED = 1;
     private static final int FILTER_DISABLED = 2;
     private static final int FILTER_USER = 3;
     private static final int FILTER_SYSTEM = 4;
 
     private final Activity activity;
-    private final View root;
     private final Runnable onAppsChanged;
 
     private PackageManager getPackageManager() { return activity.getPackageManager(); }
@@ -121,9 +116,9 @@ final class AppsTab {
             "com.google.android.wifi.resources"
     ));
 
-    private static final String GBOARD_PKG = "com.google.android.inputmethod.latin";
-    private static final String KBOARD_PKG = "com.cikuya.keyboard";
-    private static final String KBOARD_IME = "com.cikuya.keyboard/.KBoard";
+    private static final String GBOARD_PKG = DisplayConstants.GBOARD_PKG;
+    private static final String KBOARD_PKG = DisplayConstants.KBOARD_PKG;
+    private static final String KBOARD_IME = DisplayConstants.KBOARD_IME;
 
     // Tested safe baseline bloatware list (Standard preset: 46 apps)
     private static final String[] DEBLOAT_STANDARD = {
@@ -206,20 +201,15 @@ final class AppsTab {
         final String label;
         final boolean isSystem;
         final boolean isProtected;
-        final boolean isGame;
-        final boolean launchable;
         boolean enabled;
         boolean busy;
         Drawable icon;
 
-        Item(String packageName, String label, boolean isSystem, boolean isProtected,
-             boolean isGame, boolean launchable, boolean enabled) {
+        Item(String packageName, String label, boolean isSystem, boolean isProtected, boolean enabled) {
             this.packageName = packageName;
             this.label = label;
             this.isSystem = isSystem;
             this.isProtected = isProtected;
-            this.isGame = isGame;
-            this.launchable = launchable;
             this.enabled = enabled;
         }
     }
@@ -240,7 +230,6 @@ final class AppsTab {
     private LinearLayout restoreBar;
     private TextView tvRestoreLabel;
     private Button btnEnableToolbox;
-    private final Set<String> savedFloatingPkgs = new HashSet<>();
     private ListView lvApps;
     private AppAdapter adapter;
 
@@ -252,7 +241,6 @@ final class AppsTab {
 
     AppsTab(Activity activity, View root, Runnable onAppsChanged) {
         this.activity = activity;
-        this.root = root;
         this.onAppsChanged = onAppsChanged;
 
         tvSubtitle = root.findViewById(R.id.tv_apps_subtitle);
@@ -263,8 +251,6 @@ final class AppsTab {
         tvRestoreLabel = root.findViewById(R.id.tv_restore_label);
         btnEnableToolbox = root.findViewById(R.id.btn_enable_toolbox);
         lvApps = root.findViewById(R.id.lv_apps);
-        savedFloatingPkgs.clear();
-        savedFloatingPkgs.addAll(FreeformHelper.getSavedFloatingPackages(activity));
 
         btnEnableToolbox.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -309,8 +295,6 @@ final class AppsTab {
     }
 
     void refresh() {
-        savedFloatingPkgs.clear();
-        savedFloatingPkgs.addAll(FreeformHelper.getSavedFloatingPackages(activity));
         loadApps();
     }
 
@@ -373,7 +357,7 @@ final class AppsTab {
             Button btn = filterButtons.get(i);
             if (i == activeFilter) {
                 btn.setBackgroundResource(R.drawable.bg_pill_root);
-                btn.setTextColor(Color.parseColor("#2ECC71"));
+                btn.setTextColor(Color.parseColor("#30D158"));
             } else {
                 btn.setBackgroundResource(R.drawable.bg_pill_std);
                 btn.setTextColor(Color.parseColor("#8A909E"));
@@ -406,10 +390,7 @@ final class AppsTab {
                     }
                     boolean isSystem = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
                     boolean isProtected = PROTECTED_PACKAGES.contains(ai.packageName);
-                    boolean isGame = (Build.VERSION.SDK_INT >= 26 && ai.category == ApplicationInfo.CATEGORY_GAME)
-                            || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
-                    boolean launchable = ai.enabled && pm.getLaunchIntentForPackage(ai.packageName) != null;
-                    loaded.add(new Item(ai.packageName, label, isSystem, isProtected, isGame, launchable, ai.enabled));
+                    loaded.add(new Item(ai.packageName, label, isSystem, isProtected, ai.enabled));
                 }
 
                 Collections.sort(loaded, new Comparator<Item>() {
@@ -470,10 +451,8 @@ final class AppsTab {
 
     private void launchSingleFloating(final Item item, final int slot) {
         if (slot == FreeformHelper.SLOT_FULLSCREEN) {
-            savedFloatingPkgs.remove(item.packageName);
             FreeformHelper.setPackageFloatingSaved(activity, item.packageName, false);
         } else {
-            savedFloatingPkgs.add(item.packageName);
             FreeformHelper.setPackageFloatingSaved(activity, item.packageName, true);
         }
         adapter.notifyDataSetChanged();
@@ -549,24 +528,30 @@ final class AppsTab {
     }
 
     private RootInstaller.InstallResult forceDisablePackage(String pkg) {
+        if (!RootInstaller.isValidPackageName(pkg)) {
+            return new RootInstaller.InstallResult(false, "Invalid package name");
+        }
         switchToKBoardIfGboard(pkg);
-        String safePkg = pkg.replace("'", "'\\''");
-        RootInstaller.InstallResult res = RootInstaller.runShell("pm disable-user --user 0 '" + safePkg + "'");
+        String safePkg = RootInstaller.shellQuote(pkg);
+        RootInstaller.InstallResult res = RootInstaller.runShell("pm disable-user --user 0 " + safePkg);
         if (!res.success) {
-            res = RootInstaller.runShell("pm disable '" + safePkg + "'");
+            res = RootInstaller.runShell("pm disable " + safePkg);
         }
         if (res.success) {
             RootInstaller.markDisabledByToolbox(activity, pkg);
-            RootInstaller.runShell("am force-stop '" + safePkg + "'");
+            RootInstaller.runShell("am force-stop " + safePkg);
         }
         return res;
     }
 
     private RootInstaller.InstallResult enablePackage(String pkg) {
-        String safePkg = pkg.replace("'", "'\\''");
-        RootInstaller.InstallResult res = RootInstaller.runShell("pm enable '" + safePkg + "'");
+        if (!RootInstaller.isValidPackageName(pkg)) {
+            return new RootInstaller.InstallResult(false, "Invalid package name");
+        }
+        String safePkg = RootInstaller.shellQuote(pkg);
+        RootInstaller.InstallResult res = RootInstaller.runShell("pm enable " + safePkg);
         if (!res.success) {
-            res = RootInstaller.runShell("pm enable --user 0 '" + safePkg + "'");
+            res = RootInstaller.runShell("pm enable --user 0 " + safePkg);
         }
         if (res.success) {
             RootInstaller.unmarkDisabledByToolbox(activity, pkg);
@@ -632,6 +617,10 @@ final class AppsTab {
 
     private void uninstallApp(final Item item) {
         if (item.isProtected || item.busy || batchBusy) {
+            return;
+        }
+        if (!RootInstaller.isValidPackageName(item.packageName)) {
+            toast("Invalid package name");
             return;
         }
         item.busy = true;
@@ -792,7 +781,7 @@ final class AppsTab {
                     cb.setFocusable(false);
                     cb.setClickable(false);
                     if (android.os.Build.VERSION.SDK_INT >= 21) {
-                        cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#2ECC71")));
+                        cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#30D158")));
                     }
                     row.addView(cb);
 
@@ -1023,7 +1012,7 @@ final class AppsTab {
                     cb.setFocusable(false);
                     cb.setClickable(false);
                     if (android.os.Build.VERSION.SDK_INT >= 21) {
-                        cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#2ECC71")));
+                        cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#30D158")));
                     }
                     row.addView(cb);
 
@@ -1221,10 +1210,18 @@ final class AppsTab {
                                 openAppInfo(item, "Open Storage to clear cache");
                                 return;
                             }
-                            String safe = item.packageName.replace("'", "'\\''");
-                            String cmd = "pm clear --cache-only '" + safe
-                                    + "' 2>/dev/null || rm -rf '/data/user/0/" + safe
-                                    + "/cache/'* '/data/data/" + safe + "/cache/'*";
+                            if (!RootInstaller.isValidPackageName(item.packageName)) {
+                                toast("Invalid package name");
+                                return;
+                            }
+                            String safe = RootInstaller.shellQuote(item.packageName);
+                            String rawPkg = item.packageName;
+                            String cmd = "pm clear --cache-only " + safe
+                                    + " 2>/dev/null || ( for D in '/data/user/0/" + rawPkg
+                                    + "/cache' '/data/data/" + rawPkg + "/cache'; do "
+                                    + "if [ -d \"$D\" ] && [ ! -L \"$D\" ]; then "
+                                    + "find \"$D\" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; "
+                                    + "fi; done )";
                             runQuickRootAction(item, cmd, "Cleared cache for " + item.label,
                                     "Open Storage to clear cache");
                         } else if ("clear_data".equals(action)) {
@@ -1238,8 +1235,11 @@ final class AppsTab {
                                 openAppInfo(item, "Tap Force stop in App Info");
                                 return;
                             }
-                            String safe = item.packageName.replace("'", "'\\''");
-                            runQuickRootAction(item, "am force-stop '" + safe + "'",
+                            if (!RootInstaller.isValidPackageName(item.packageName)) {
+                                toast("Invalid package name");
+                                return;
+                            }
+                            runQuickRootAction(item, "am force-stop " + RootInstaller.shellQuote(item.packageName),
                                     "Force stopped " + item.label,
                                     "Tap Force stop in App Info");
                         } else if ("app_info".equals(action)) {
@@ -1288,8 +1288,11 @@ final class AppsTab {
                 .setPositiveButton("Clear Data", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        String safe = item.packageName.replace("'", "'\\''");
-                        runQuickRootAction(item, "pm clear '" + safe + "'",
+                        if (!RootInstaller.isValidPackageName(item.packageName)) {
+                            toast("Invalid package name");
+                            return;
+                        }
+                        runQuickRootAction(item, "pm clear " + RootInstaller.shellQuote(item.packageName),
                                 "Cleared data for " + item.label,
                                 "Open Storage to clear data");
                     }
@@ -1370,15 +1373,11 @@ final class AppsTab {
                         .inflate(R.layout.item_manage_app, parent, false);
                 h = new ViewHolder();
                 h.infoArea = convertView.findViewById(R.id.layout_app_info);
-                h.cbMulti = convertView.findViewById(R.id.cb_multi);
                 h.icon = convertView.findViewById(R.id.iv_app_icon);
                 h.label = convertView.findViewById(R.id.tv_app_label);
                 h.pkg = convertView.findViewById(R.id.tv_app_pkg);
                 h.btnToggle = convertView.findViewById(R.id.btn_app_toggle);
                 h.btnUninstall = convertView.findViewById(R.id.btn_app_uninstall);
-                if (Build.VERSION.SDK_INT >= 21 && h.cbMulti != null) {
-                    h.cbMulti.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#2ECC71")));
-                }
                 convertView.setTag(h);
             } else {
                 h = (ViewHolder) convertView.getTag();
@@ -1410,7 +1409,6 @@ final class AppsTab {
             h.pkg.setTag(item.packageName);
             setPackageWithBadge(h.pkg, item.packageName, badgeText, badgeColor);
 
-            h.cbMulti.setVisibility(View.GONE);
             h.infoArea.setOnClickListener(null);
             h.infoArea.setClickable(false);
             h.infoArea.setLongClickable(true);
@@ -1436,7 +1434,7 @@ final class AppsTab {
             } else {
                 h.btnToggle.setText("Enable");
                 h.btnToggle.setBackgroundResource(R.drawable.bg_btn_enable);
-                h.btnToggle.setTextColor(Color.parseColor("#2ECC71"));
+                h.btnToggle.setTextColor(Color.parseColor("#30D158"));
             }
             h.btnToggle.setEnabled(actionable);
             h.btnToggle.setAlpha(btnAlpha);
@@ -1517,7 +1515,6 @@ final class AppsTab {
     private static class ViewHolder {
         String boundPkg;
         View infoArea;
-        android.widget.CheckBox cbMulti;
         ImageView icon;
         TextView label;
         TextView pkg;

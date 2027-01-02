@@ -64,12 +64,10 @@ final class LocalFilePicker {
     static final class StorageRoot {
         final String label;
         final String path;
-        final boolean isRemovable;
 
-        StorageRoot(String label, String path, boolean isRemovable) {
+        StorageRoot(String label, String path) {
             this.label = label;
             this.path = path;
-            this.isRemovable = isRemovable;
         }
     }
 
@@ -80,20 +78,18 @@ final class LocalFilePicker {
         final String badge;
         final boolean isDir;
         final boolean isParent;
-        final long sizeBytes;
         String resolvedLabel;
         Drawable cachedIcon;
         boolean iconAttempted;
 
         Entry(String name, String path, String subtitle, String badge,
-              boolean isDir, boolean isParent, long sizeBytes) {
+              boolean isDir, boolean isParent) {
             this.name = name;
             this.path = path;
             this.subtitle = subtitle;
             this.badge = badge;
             this.isDir = isDir;
             this.isParent = isParent;
-            this.sizeBytes = sizeBytes;
         }
     }
 
@@ -150,14 +146,6 @@ final class LocalFilePicker {
     private LocalFilePicker() {
     }
 
-    static boolean hasSystemPicker(Activity activity, Intent intent) {
-        try {
-            return intent.resolveActivity(activity.getPackageManager()) != null;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
     /** Detects Internal Storage plus any mounted external SD card / removable volumes. */
     static List<StorageRoot> detectStorageRoots(Context context) {
         LinkedHashMap<String, StorageRoot> map = new LinkedHashMap<>();
@@ -165,7 +153,7 @@ final class LocalFilePicker {
         File primary = Environment.getExternalStorageDirectory();
         String primaryPath = (primary != null && primary.getAbsolutePath() != null)
                 ? normalizePath(primary.getAbsolutePath()) : "/storage/emulated/0";
-        addStorageRoot(map, "Internal", primaryPath, false);
+        addStorageRoot(map, "Internal", primaryPath);
 
         // 1) StorageManager volumes (API 24+)
         if (Build.VERSION.SDK_INT >= 24) {
@@ -203,7 +191,7 @@ final class LocalFilePicker {
                                 String label = (desc != null && !desc.trim().isEmpty())
                                         ? desc.trim() : (sdIdx == 1 ? "SD Card" : "SD Card " + sdIdx);
                                 sdIdx++;
-                                addStorageRoot(map, label, norm, true);
+                                addStorageRoot(map, label, norm);
                             }
                         }
                     }
@@ -224,7 +212,7 @@ final class LocalFilePicker {
                         String root = normalizePath(p.substring(0, idx));
                         if (!root.equals(primaryPath) && !root.equals("/storage/emulated/0")) {
                             String base = new File(root).getName();
-                            addStorageRoot(map, "SD Card" + (base.isEmpty() ? "" : " (" + base + ")"), root, true);
+                            addStorageRoot(map, "SD Card" + (base.isEmpty() ? "" : " (" + base + ")"), root);
                         }
                     }
                 }
@@ -243,7 +231,7 @@ final class LocalFilePicker {
                     String norm = normalizePath(f.getAbsolutePath());
                     if (norm.equals(primaryPath)) continue;
                     if (f.isDirectory() && f.canRead()) {
-                        addStorageRoot(map, "SD Card (" + name + ")", norm, true);
+                        addStorageRoot(map, "SD Card (" + name + ")", norm);
                     }
                 }
             }
@@ -262,7 +250,7 @@ final class LocalFilePicker {
                     }
                     String norm = normalizePath("/storage/" + name);
                     if (norm.equals(primaryPath)) continue;
-                    addStorageRoot(map, "SD Card (" + name + ")", norm, true);
+                    addStorageRoot(map, "SD Card (" + name + ")", norm);
                 }
             }
         }
@@ -271,7 +259,7 @@ final class LocalFilePicker {
     }
 
     private static void addStorageRoot(LinkedHashMap<String, StorageRoot> map,
-                                       String label, String path, boolean removable) {
+                                       String label, String path) {
         String key = path;
         try {
             File f = new File(path);
@@ -284,13 +272,7 @@ final class LocalFilePicker {
         for (StorageRoot existing : map.values()) {
             if (existing.path.equals(path)) return;
         }
-        map.put(key, new StorageRoot(label, path, removable));
-    }
-
-    /** Backwards-compatible entry point (opens upgraded package+folder dialog). */
-    static void show(final Activity activity, final String title,
-                     final String[] allowedExtensions, final OnFilePickedListener listener) {
-        showPackages(activity, title, allowedExtensions, listener);
+        map.put(key, new StorageRoot(label, path));
     }
 
     /**
@@ -302,10 +284,10 @@ final class LocalFilePicker {
         if (activity == null || activity.isFinishing()) return;
 
         final float d = activity.getResources().getDisplayMetrics().density;
-        final List<StorageRoot> roots = detectStorageRoots(activity);
+        final List<StorageRoot> roots = new ArrayList<>();
         final int[] activeRootIdx = {0};
         final boolean[] browseMode = {false};
-        final String[] currentDir = {roots.get(0).path};
+        final String[] currentDir = {""};
         final int[] loadSeq = {0};
 
         LinearLayout container = new LinearLayout(activity);
@@ -497,7 +479,7 @@ final class LocalFilePicker {
                     if (e.badge != null && !e.badge.isEmpty()) {
                         tvBadge.setText(e.badge);
                         boolean isApk = "APK".equals(e.badge);
-                        tvBadge.setTextColor(Color.parseColor(isApk ? "#2ECC71" : "#22D3EE"));
+                        tvBadge.setTextColor(Color.parseColor(isApk ? "#30D158" : "#22D3EE"));
                         tvBadge.setBackgroundResource(isApk ? R.drawable.bg_pill_applied : R.drawable.bg_pill_std);
                         tvBadge.setVisibility(View.VISIBLE);
                     } else {
@@ -541,7 +523,7 @@ final class LocalFilePicker {
                 for (int i = 0; i < pillViews.size(); i++) {
                     TextView pill = pillViews.get(i);
                     boolean active = (i == activeRootIdx[0]);
-                    pill.setTextColor(Color.parseColor(active ? "#2ECC71" : "#8A909E"));
+                    pill.setTextColor(Color.parseColor(active ? "#30D158" : "#8A909E"));
                     pill.setBackgroundResource(active ? R.drawable.bg_pill_applied : R.drawable.bg_pill_std);
                 }
                 btnMode.setText(browseMode[0] ? "Packages" : "Browse");
@@ -551,6 +533,10 @@ final class LocalFilePicker {
         final Runnable loadContent = new Runnable() {
             @Override
             public void run() {
+                if (roots.isEmpty()) {
+                    tvStatus.setText("Detecting storage...");
+                    return;
+                }
                 final int mySeq = ++loadSeq[0];
                 final StorageRoot root = roots.get(activeRootIdx[0]);
                 final boolean browsing = browseMode[0];
@@ -582,7 +568,7 @@ final class LocalFilePicker {
                                         File parent = new File(dirPath).getParentFile();
                                         if (parent != null) {
                                             entries.add(new Entry("..", parent.getAbsolutePath(),
-                                                    "Parent folder", null, true, true, -1));
+                                                    "Parent folder", null, true, true));
                                         }
                                     }
                                     entries.addAll(loaded);
@@ -621,35 +607,44 @@ final class LocalFilePicker {
             }
         };
 
-        for (int i = 0; i < roots.size(); i++) {
-            final int idx = i;
-            StorageRoot r = roots.get(i);
-            TextView pill = new TextView(activity);
-            pill.setText(r.label);
-            pill.setTextSize(11.5f);
-            pill.setTypeface(null, android.graphics.Typeface.BOLD);
-            pill.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
-            pill.setClickable(true);
-            pill.setFocusable(true);
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) plp.leftMargin = (int) (6 * d);
-            pill.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    activeRootIdx[0] = idx;
-                    currentDir[0] = roots.get(idx).path;
-                    refreshPills.run();
-                    loadContent.run();
+        final Runnable populateRootPills = new Runnable() {
+            @Override
+            public void run() {
+                pillsRow.removeAllViews();
+                pillViews.clear();
+                for (int i = 0; i < roots.size(); i++) {
+                    final int idx = i;
+                    StorageRoot r = roots.get(i);
+                    TextView pill = new TextView(activity);
+                    pill.setText(r.label);
+                    pill.setTextSize(11.5f);
+                    pill.setTypeface(null, android.graphics.Typeface.BOLD);
+                    pill.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
+                    pill.setClickable(true);
+                    pill.setFocusable(true);
+                    LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) plp.leftMargin = (int) (6 * d);
+                    pill.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            activeRootIdx[0] = idx;
+                            currentDir[0] = roots.get(idx).path;
+                            refreshPills.run();
+                            loadContent.run();
+                        }
+                    });
+                    pillsRow.addView(pill, plp);
+                    pillViews.add(pill);
                 }
-            });
-            pillsRow.addView(pill, plp);
-            pillViews.add(pill);
-        }
+                refreshPills.run();
+            }
+        };
 
         btnMode.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (roots.isEmpty()) return;
                 browseMode[0] = !browseMode[0];
                 currentDir[0] = roots.get(activeRootIdx[0]).path;
                 refreshPills.run();
@@ -734,7 +729,29 @@ final class LocalFilePicker {
                 if (dialog.getWindow() != null) {
                     dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog_dark);
                 }
-                loadContent.run();
+                tvStatus.setText("Detecting storage...");
+                SCAN_EXEC.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        final List<StorageRoot> detected = detectStorageRoots(activity);
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (activity.isFinishing() || !dialog.isShowing()) return;
+                                roots.clear();
+                                roots.addAll(detected);
+                                if (roots.isEmpty()) {
+                                    tvStatus.setText("No storage volumes detected");
+                                    return;
+                                }
+                                activeRootIdx[0] = 0;
+                                currentDir[0] = roots.get(0).path;
+                                populateRootPills.run();
+                                loadContent.run();
+                            }
+                        });
+                    }
+                });
             }
         });
         dialog.show();
@@ -773,7 +790,7 @@ final class LocalFilePicker {
                     long sz = querySizeViaRoot(path);
                     String rel = relativeDisplayPath(normRoot, path);
                     String sub = rel + (sz >= 0 ? (" • " + XapkInstaller.formatBytes(sz)) : "");
-                    results.add(new Entry(name, path, sub, extBadge(name), false, false, sz));
+                    results.add(new Entry(name, path, sub, extBadge(name), false, false));
                 }
             }
         }
@@ -803,7 +820,7 @@ final class LocalFilePicker {
                 long sz = f.length();
                 String rel = relativeDisplayPath(rootPath, f.getAbsolutePath());
                 String sub = rel + (sz >= 0 ? (" • " + XapkInstaller.formatBytes(sz)) : "");
-                out.add(new Entry(name, f.getAbsolutePath(), sub, extBadge(name), false, false, sz));
+                out.add(new Entry(name, f.getAbsolutePath(), sub, extBadge(name), false, false));
             }
         }
     }
@@ -825,11 +842,11 @@ final class LocalFilePicker {
                 String name = f.getName();
                 if (name == null || name.startsWith(".")) continue;
                 if (f.isDirectory()) {
-                    result.add(new Entry(name, f.getAbsolutePath(), "Folder", "DIR", true, false, -1));
+                    result.add(new Entry(name, f.getAbsolutePath(), "Folder", "DIR", true, false));
                 } else if (matchesExtension(name, allowedExts)) {
                     long sz = f.length();
                     String sub = sz >= 0 ? XapkInstaller.formatBytes(sz) : "";
-                    result.add(new Entry(name, f.getAbsolutePath(), sub, extBadge(name), false, false, sz));
+                    result.add(new Entry(name, f.getAbsolutePath(), sub, extBadge(name), false, false));
                 }
             }
             sortEntries(result);
@@ -848,12 +865,12 @@ final class LocalFilePicker {
                     if (isDir) {
                         String clean = name.substring(0, name.length() - 1);
                         if (clean.isEmpty()) continue;
-                        result.add(new Entry(clean, joinPath(dirPath, clean), "Folder", "DIR", true, false, -1));
+                        result.add(new Entry(clean, joinPath(dirPath, clean), "Folder", "DIR", true, false));
                     } else if (matchesExtension(name, allowedExts)) {
                         String full = joinPath(dirPath, name);
                         long sz = querySizeViaRoot(full);
                         String sub = sz >= 0 ? XapkInstaller.formatBytes(sz) : "";
-                        result.add(new Entry(name, full, sub, extBadge(name), false, false, sz));
+                        result.add(new Entry(name, full, sub, extBadge(name), false, false));
                     }
                 }
                 sortEntries(result);
@@ -880,11 +897,14 @@ final class LocalFilePicker {
             }
 
             if (!directReadable && RootInstaller.checkRootIfAllowed(activity)) {
+                int uid = android.os.Process.myUid();
+                String ownerPerm = " && chown " + uid + ":" + uid + " ";
                 if (low.endsWith(".apk")) {
                     File tmp = new File(activity.getCacheDir(), "icon_probe_" + System.currentTimeMillis() + ".apk");
+                    String qTmp = shellQuote(tmp.getAbsolutePath());
                     RootInstaller.InstallResult cpRes = RootInstaller.runShell(
-                            "cp " + shellQuote(path) + " " + shellQuote(tmp.getAbsolutePath())
-                                    + " && chmod 644 " + shellQuote(tmp.getAbsolutePath()));
+                            "cp " + shellQuote(path) + " " + qTmp
+                                    + ownerPerm + qTmp + " && chmod 600 " + qTmp);
                     if (cpRes.success && tmp.exists() && tmp.length() > 0) {
                         target = tmp;
                         probeTemp = tmp;
@@ -892,11 +912,11 @@ final class LocalFilePicker {
                 } else {
                     // For XAPK/APKS/APKM, extract icon.png/webp directly without copying huge archives
                     File tmpIcon = new File(activity.getCacheDir(), "icon_probe_" + System.currentTimeMillis() + ".img");
+                    String qTmpIcon = shellQuote(tmpIcon.getAbsolutePath());
                     String cmd = "(unzip -p " + shellQuote(path) + " icon.png 2>/dev/null"
                             + " || unzip -p " + shellQuote(path) + " icon.webp 2>/dev/null"
                             + " || unzip -p " + shellQuote(path) + " icon.jpg 2>/dev/null) > "
-                            + shellQuote(tmpIcon.getAbsolutePath())
-                            + " && chmod 644 " + shellQuote(tmpIcon.getAbsolutePath());
+                            + qTmpIcon + ownerPerm + qTmpIcon + " && chmod 600 " + qTmpIcon;
                     RootInstaller.InstallResult uzRes = RootInstaller.runShell(cmd);
                     if (uzRes.success && tmpIcon.exists() && tmpIcon.length() > 0) {
                         Bitmap bmp = BitmapFactory.decodeFile(tmpIcon.getAbsolutePath());
@@ -1039,8 +1059,11 @@ final class LocalFilePicker {
         }
         String safeName = displayName.replaceAll("[^a-zA-Z0-9._-]", "_");
         File dst = new File(cacheDir, "picked_" + safeName);
-        String cmd = "cp " + shellQuote(srcPath) + " " + shellQuote(dst.getAbsolutePath())
-                + " && chmod 644 " + shellQuote(dst.getAbsolutePath());
+        String qDst = shellQuote(dst.getAbsolutePath());
+        int uid = android.os.Process.myUid();
+        String cmd = "cp " + shellQuote(srcPath) + " " + qDst
+                + " && chown " + uid + ":" + uid + " " + qDst
+                + " && chmod 600 " + qDst;
         RootInstaller.InstallResult res = RootInstaller.runShell(cmd);
         if (res.success && dst.exists() && dst.length() > 0) {
             return dst;
@@ -1072,6 +1095,6 @@ final class LocalFilePicker {
     }
 
     private static String shellQuote(String s) {
-        return "'" + s.replace("'", "'\\''") + "'";
+        return RootInstaller.shellQuote(s);
     }
 }

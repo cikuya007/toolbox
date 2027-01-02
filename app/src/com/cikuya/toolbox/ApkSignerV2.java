@@ -44,7 +44,6 @@ final class ApkSignerV2 {
     private static final int APK_SIG_SCHEME_V2_ID = 0x7109871a;
     private static final int SIG_ALG_RSA_PKCS1_V1_5_SHA256 = 0x0103;
     private static final int CHUNK_SIZE = 1024 * 1024; // 1 MiB
-    private static final int EOCD_SIGNATURE = 0x06054b50;
 
     static final class SigningIdentity {
         final PrivateKey privateKey;

@@ -23,17 +23,6 @@
         android:orientation="horizontal"
         android:paddingRight="4dp">
 
-        <CheckBox
-            android:id="@+id/cb_multi"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
-            android:clickable="false"
-            android:focusable="false"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:visibility="gone" />
-
         <ImageView
             android:id="@+id/iv_app_icon"
             android:layout_width="44dp"

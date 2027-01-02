@@ -1,11 +1,16 @@
 package com.cikuya.toolbox;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.os.Build;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -127,6 +132,71 @@ public class RootInstaller {
     public static boolean checkRootAvailable() {
         InstallResult res = runShellWithTimeout("id", 10L);
         return res.success && res.message.contains("uid=0");
+    }
+
+    /**
+     * Verifies that an APK file is signed by the same certificate(s) as this Toolbox app.
+     * Used before silent root installs of Toolbox self-updates and official suite APKs.
+     */
+    public static boolean verifySameSigner(Context context, File apkFile) {
+        if (context == null || apkFile == null || !apkFile.isFile()) {
+            return false;
+        }
+        try {
+            PackageManager pm = context.getPackageManager();
+            int flags = (Build.VERSION.SDK_INT >= 28)
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+            PackageInfo selfInfo = pm.getPackageInfo(context.getPackageName(), flags);
+            PackageInfo apkInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
+            Set<String> selfCerts = extractCertSha256Set(selfInfo);
+            Set<String> apkCerts = extractCertSha256Set(apkInfo);
+            if (selfCerts.isEmpty() || apkCerts.isEmpty()) {
+                return false;
+            }
+            for (String hash : apkCerts) {
+                if (!selfCerts.contains(hash)) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Set<String> extractCertSha256Set(PackageInfo pi) {
+        Set<String> hashes = new HashSet<>();
+        if (pi == null) return hashes;
+        try {
+            Signature[] sigs = null;
+            if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
+                SigningInfo si = pi.signingInfo;
+                sigs = si.hasMultipleSigners()
+                        ? si.getApkContentsSigners()
+                        : si.getSigningCertificateHistory();
+            } else {
+                sigs = pi.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return hashes;
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (Signature sig : sigs) {
+                if (sig == null) continue;
+                md.reset();
+                byte[] digest = md.digest(sig.toByteArray());
+                StringBuilder sb = new StringBuilder(digest.length * 2);
+                for (byte b : digest) {
+                    int v = b & 0xFF;
+                    sb.append(Character.forDigit(v >>> 4, 16));
+                    sb.append(Character.forDigit(v & 0x0F, 16));
+                }
+                hashes.add(sb.toString());
+            }
+        } catch (Throwable ignored) {
+            hashes.clear();
+        }
+        return hashes;
     }
 
     public static InstallResult installSilent(File apkFile) {

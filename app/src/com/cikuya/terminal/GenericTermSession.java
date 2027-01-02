@@ -18,11 +18,8 @@ package com.cikuya.terminal;
 
 import java.io.*;
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 
 import android.os.Build;
-import android.os.Handler;
-import android.os.Message;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
@@ -30,7 +27,6 @@ import com.cikuya.terminal.emulatorview.ColorScheme;
 import com.cikuya.terminal.emulatorview.TermSession;
 import com.cikuya.terminal.emulatorview.UpdateCallback;
 
-import com.cikuya.terminal.compat.FileCompat;
 import com.cikuya.terminal.util.TermSettings;
 
 /**

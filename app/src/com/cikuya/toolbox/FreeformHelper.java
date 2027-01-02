@@ -135,10 +135,6 @@ public class FreeformHelper {
         }
     }
 
-    public static Rect computeBounds(Context context, int slot) {
-        return computeBounds(context, slot, 0);
-    }
-
     public static Rect computeBounds(Context context, int slot, int existingFreeformCount) {
         Point size = getRealScreenSize(context);
         int w = size.x;
@@ -215,10 +211,6 @@ public class FreeformHelper {
                 ? countOtherFreeformTasks(packageName)
                 : 0;
         return launchInternal(context, packageName, slot, existingCount, useRoot);
-    }
-
-    public static Result launchAtCascadeIndex(Context context, String packageName, int cascadeIndex, boolean useRoot) {
-        return launchInternal(context, packageName, SLOT_CASCADE, Math.max(0, cascadeIndex), useRoot);
     }
 
     private static void enableIgnoreOrientationRequestIfNeeded(Context context) {
@@ -450,27 +442,6 @@ public class FreeformHelper {
         return count;
     }
 
-    private static String findTaskIdForPackage(String packageName) {
-        RootInstaller.InstallResult res = RootInstaller.runShell("am stack list");
-        if (!res.success || res.message == null || res.message.isEmpty()) {
-            res = RootInstaller.runShell("dumpsys activity activities");
-        }
-        if (!res.success || res.message == null) return null;
-
-        String escaped = Pattern.quote(packageName);
-        Pattern p = Pattern.compile("taskId=(\\d+):\\s*" + escaped + "/");
-        Matcher m = p.matcher(res.message);
-        if (m.find()) {
-            return m.group(1);
-        }
-        Pattern p2 = Pattern.compile("Task\\{[^}]*#(\\d+)[^}]*A=[^}]*" + escaped);
-        Matcher m2 = p2.matcher(res.message);
-        if (m2.find()) {
-            return m2.group(1);
-        }
-        return null;
-    }
-
     @SuppressWarnings("deprecation")
     private static Point getRealScreenSize(Context context) {
         Point pt = new Point(1280, 720);
@@ -499,6 +470,6 @@ public class FreeformHelper {
     }
 
     private static String shellQuote(String s) {
-        return "'" + s.replace("'", "'\\''") + "'";
+        return RootInstaller.shellQuote(s);
     }
 }

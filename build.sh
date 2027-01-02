@@ -128,10 +128,25 @@ fi
     --dir "${APP_DIR}/res" \
     -o "${BUILD_DIR}/compiled_res.zip"
 
+R8_BIN=""
+for candidate in \
+    "${SDK_ROOT}/cmdline-tools/latest/bin/r8" \
+    "$(command -v r8 || true)"; do
+    if [ -n "${candidate}" ] && [ -x "${candidate}" ]; then
+        R8_BIN="${candidate}"
+        break
+    fi
+done
+if [ -z "${R8_BIN}" ]; then
+    echo "Error: 'r8' not found. Install Android cmdline-tools or add r8 to PATH." >&2
+    exit 1
+fi
+
 "${BUILD_TOOLS}/aapt2" link \
     -I "${PLATFORM_JAR}" \
     --manifest "${APP_DIR}/AndroidManifest.xml" \
     --java "${BUILD_DIR}/gen" \
+    --proguard "${BUILD_DIR}/aapt_rules.pro" \
     --extra-packages com.cikuya.terminal:com.cikuya.terminal.emulatorview \
     -o "${BUILD_DIR}/base.apk" \
     "${BUILD_DIR}/compiled_res.zip"
@@ -154,10 +169,13 @@ while IFS= read -r -d '' file; do
     CLASS_FILES+=("${file}")
 done < <(find "${BUILD_DIR}/classes" -name '*.class' -print0)
 
-"${BUILD_TOOLS}/d8" \
+"${R8_BIN}" \
     --release \
     --min-api 21 \
     --lib "${PLATFORM_JAR}" \
+    --pg-conf "${APP_DIR}/proguard-rules.pro" \
+    --pg-conf "${BUILD_DIR}/aapt_rules.pro" \
+    --pg-map-output "${BUILD_DIR}/mapping.txt" \
     --output "${BUILD_DIR}/dex" \
     "${CLASS_FILES[@]}"
 
@@ -181,4 +199,6 @@ export KEYSTORE_PASS KEY_PASS
     --out "${OUT_APK}" \
     "${BUILD_DIR}/aligned.apk"
 
-echo "Build complete: ${OUT_APK}"
+"${BUILD_TOOLS}/apksigner" verify "${OUT_APK}" >/dev/null
+"${BUILD_TOOLS}/zipalign" -c -P 16 4 "${OUT_APK}" >/dev/null
+echo "Build complete: ${OUT_APK} (mapping: ${BUILD_DIR}/mapping.txt)"

@@ -176,10 +176,10 @@ final class MultiTab {
         }
         tvSubtitle.setText(sub);
 
-        boolean canEnableAll = !items.isEmpty() && selCount > 0;
+        boolean canEnableAll = selCount > 0 || (!items.isEmpty() && enabledCount < items.size());
         boolean canDisableAll = enabledCount > 0;
 
-        btnEnableAll.setText("Enable All");
+        btnEnableAll.setText(selCount > 0 ? ("Enable (" + selCount + ")") : "Enable All");
         btnEnableAll.setEnabled(canEnableAll);
         btnEnableAll.setAlpha(canEnableAll ? 1f : 0.45f);
 
@@ -242,7 +242,7 @@ final class MultiTab {
         Button btnDisable = card.findViewById(R.id.btn_multi_disable);
 
         if (Build.VERSION.SDK_INT >= 21) {
-            cb.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#2ECC71")));
+            cb.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#30D158")));
         }
         cb.setChecked(selectedPkgs.contains(item.packageName));
         tvName.setText(item.label);
@@ -284,7 +284,7 @@ final class MultiTab {
         } else {
             btnPrimary.setText("Enable");
             btnPrimary.setBackgroundResource(R.drawable.bg_btn_enable);
-            btnPrimary.setTextColor(Color.parseColor("#2ECC71"));
+            btnPrimary.setTextColor(Color.parseColor("#30D158"));
             btnPrimary.setOnLongClickListener(null);
             btnPrimary.setLongClickable(false);
             btnPrimary.setOnClickListener(new View.OnClickListener() {
@@ -378,7 +378,7 @@ final class MultiTab {
         cbDontShow.setTextColor(Color.parseColor("#F5F6F8"));
         cbDontShow.setTextSize(13f);
         if (Build.VERSION.SDK_INT >= 21) {
-            cbDontShow.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#2ECC71")));
+            cbDontShow.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#30D158")));
         }
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -516,15 +516,19 @@ final class MultiTab {
     }
 
     private void applyEnableAll() {
-        selectedPkgs.clear();
+        final boolean onlySelected = !selectedPkgs.isEmpty();
+        final Set<String> targets = new HashSet<>(selectedPkgs);
+        int enabledNow = 0;
         for (MultiItem it : items) {
-            selectedPkgs.add(it.packageName);
+            if (onlySelected && !targets.contains(it.packageName)) continue;
             if (!savedFloatingPkgs.contains(it.packageName)) {
                 savedFloatingPkgs.add(it.packageName);
                 FreeformHelper.setPackageFloatingSaved(activity, it.packageName, true);
             }
+            enabledNow++;
         }
-        final int total = items.size();
+        selectedPkgs.clear();
+        final int total = enabledNow;
         renderGrid();
         executor.execute(new Runnable() {
             @Override

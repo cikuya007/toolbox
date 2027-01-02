@@ -106,7 +106,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="1dp"
-                            android:text="v1.0.1"
+                            android:text="v2.0.0"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -198,7 +198,6 @@
                         android:id="@+id/btn_about_download_update"
                         android:layout_width="wrap_content"
                         android:layout_height="34dp"
-                        android:layout_marginLeft="8dp"
                         android:background="@drawable/bg_btn_primary"
                         android:minHeight="0dp"
                         android:paddingLeft="14dp"

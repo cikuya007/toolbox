@@ -39,45 +39,14 @@ public class AppEntry {
     }
 
     public String getCleanLatestVersion() {
-        return stripV(latestTag);
+        return HttpHelper.stripV(latestTag);
     }
 
     public boolean hasUpdate() {
         if (!installed || installedVersion == null || latestTag == null) {
             return false;
         }
-        return compareVersions(stripV(latestTag), stripV(installedVersion)) > 0;
-    }
-
-    private static String stripV(String v) {
-        if (v == null) return "";
-        v = v.trim();
-        if (v.startsWith("v") || v.startsWith("V")) {
-            return v.substring(1);
-        }
-        return v;
-    }
-
-    private static int compareVersions(String a, String b) {
-        String[] pa = a.split("[^0-9]+");
-        String[] pb = b.split("[^0-9]+");
-        int n = Math.max(pa.length, pb.length);
-        for (int i = 0; i < n; i++) {
-            int va = (i < pa.length && !pa[i].isEmpty()) ? safeInt(pa[i]) : 0;
-            int vb = (i < pb.length && !pb[i].isEmpty()) ? safeInt(pb[i]) : 0;
-            if (va != vb) {
-                return Integer.compare(va, vb);
-            }
-        }
-        return 0;
-    }
-
-    private static int safeInt(String s) {
-        try {
-            return Integer.parseInt(s);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        return HttpHelper.compareVersions(latestTag, installedVersion) > 0;
     }
 
     public String getFormattedSize() {

@@ -74,14 +74,6 @@ public class XapkInstaller {
         String error;
     }
 
-    public static Intent buildPickerIntent() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        return intent;
-    }
-
     public static void showDialogForUri(final Activity activity, final Uri uri, final OnCompleteListener listener) {
         if (activity == null || uri == null) return;
 
@@ -728,19 +720,36 @@ public class XapkInstaller {
                 }
             }
 
-            // Copy OBB files if present
+            // Copy OBB files if present (strictly scoped to the archive's own valid package name)
             if (!obbRelPaths.isEmpty()) {
+                if (info.packageName == null || !RootInstaller.isValidPackageName(info.packageName)) {
+                    return "OBB skipped: missing or invalid package name";
+                }
+                String expectedPrefix = info.packageName + "/";
+                File obbBase = new File("/sdcard/Android/obb");
+                File pkgObbDir = new File(obbBase, info.packageName);
                 for (int i = 0; i < obbRelPaths.size(); i++) {
                     String rel = obbRelPaths.get(i);
+                    if (!rel.startsWith(expectedPrefix)) {
+                        return "Blocked OBB entry outside " + info.packageName;
+                    }
                     updateProgress(pb, tvStatus, 0, true, "Copying OBB " + (i + 1) + "/" + obbRelPaths.size() + "...");
                     File src = safeChild(new File(tempDir, "obb"), rel);
-                    File dst = safeChild(new File("/sdcard/Android/obb"), rel);
+                    File dst = safeChild(obbBase, rel);
                     File dstParent = dst.getParentFile();
                     if (dstParent != null) {
-                        String cmd = "mkdir -p " + shellQuote(dstParent.getAbsolutePath())
-                                + " && [ ! -L " + shellQuote(dst.getAbsolutePath()) + " ]"
-                                + " && cp -f " + shellQuote(src.getAbsolutePath()) + " " + shellQuote(dst.getAbsolutePath())
-                                + " && chmod 644 " + shellQuote(dst.getAbsolutePath());
+                        String qBase = shellQuote(obbBase.getAbsolutePath());
+                        String qPkgDir = shellQuote(pkgObbDir.getAbsolutePath());
+                        String qParent = shellQuote(dstParent.getAbsolutePath());
+                        String qDst = shellQuote(dst.getAbsolutePath());
+                        String cmd = "[ ! -L " + qBase + " ]"
+                                + " && mkdir -p " + qPkgDir
+                                + " && [ ! -L " + qPkgDir + " ]"
+                                + " && mkdir -p " + qParent
+                                + " && [ ! -L " + qParent + " ]"
+                                + " && [ ! -L " + qDst + " ]"
+                                + " && cp -f " + shellQuote(src.getAbsolutePath()) + " " + qDst
+                                + " && chmod 644 " + qDst;
                         RootInstaller.runShell(cmd);
                     }
                 }
@@ -971,7 +980,7 @@ public class XapkInstaller {
     }
 
     private static String shellQuote(String s) {
-        return "'" + s.replace("'", "'\\''") + "'";
+        return RootInstaller.shellQuote(s);
     }
 
     private static void deleteRecursive(File f) {
@@ -986,12 +995,7 @@ public class XapkInstaller {
     }
 
     private static void closeQuietly(java.io.Closeable c) {
-        if (c != null) {
-            try {
-                c.close();
-            } catch (Throwable ignored) {
-            }
-        }
+        HttpHelper.closeQuietly(c);
     }
 
     static String formatInstallError(String raw) {

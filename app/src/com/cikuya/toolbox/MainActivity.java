@@ -2,7 +2,6 @@ package com.cikuya.toolbox;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -22,26 +21,17 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -50,27 +40,27 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int CONNECT_TIMEOUT_MS = 12000;
     private static final int READ_TIMEOUT_MS = 30000;
-    private static final String USER_AGENT = "Toolbox/1.0.0";
-    private static final int PRESET_DEFAULT = 0;
-    private static final int PRESET_FHD = 1;
-    private static final int PRESET_2K = 2;
-    private static final int PRESET_CUSTOM = 3;
-    private static final int PRESET_4K = 4;
-    private static final int FHD_WIDTH = 1080;
-    private static final int FHD_HEIGHT = 1920;
-    private static final int FHD_DPI = 240;
-    private static final int QHD_WIDTH = 1440;
-    private static final int QHD_HEIGHT = 2560;
-    private static final int QHD_DPI = 320;
-    private static final int UHD_WIDTH = 2160;
-    private static final int UHD_HEIGHT = 3840;
-    private static final int UHD_DPI = 480;
+    private static final String USER_AGENT = "Toolbox/2.0.0";
+    private static final int PRESET_DEFAULT = DisplayConstants.PRESET_DEFAULT;
+    private static final int PRESET_FHD = DisplayConstants.PRESET_FHD;
+    private static final int PRESET_2K = DisplayConstants.PRESET_2K;
+    private static final int PRESET_CUSTOM = DisplayConstants.PRESET_CUSTOM;
+    private static final int PRESET_4K = DisplayConstants.PRESET_4K;
+    private static final int FHD_WIDTH = DisplayConstants.FHD_WIDTH;
+    private static final int FHD_HEIGHT = DisplayConstants.FHD_HEIGHT;
+    private static final int FHD_DPI = DisplayConstants.FHD_DPI;
+    private static final int QHD_WIDTH = DisplayConstants.QHD_WIDTH;
+    private static final int QHD_HEIGHT = DisplayConstants.QHD_HEIGHT;
+    private static final int QHD_DPI = DisplayConstants.QHD_DPI;
+    private static final int UHD_WIDTH = DisplayConstants.UHD_WIDTH;
+    private static final int UHD_HEIGHT = DisplayConstants.UHD_HEIGHT;
+    private static final int UHD_DPI = DisplayConstants.UHD_DPI;
     private static final String PREF_PENDING_DPI = "pending_dpi_confirm";
     private static final String PREF_RESTORE_TAB = "restore_active_tab";
     private static final String KEY_STATE_TAB = "state_active_tab";
-    private static final String LAUNCHER_COMPONENT = "com.cikuya.launcher/com.cikuya.launcher.MainActivity";
-    private static final String KBOARD_IME = "com.cikuya.keyboard/.KBoard";
-    private static final String GBOARD_PKG = "com.google.android.inputmethod.latin";
+    private static final String LAUNCHER_COMPONENT = DisplayConstants.LAUNCHER_COMPONENT;
+    private static final String KBOARD_IME = DisplayConstants.KBOARD_IME;
+    private static final String GBOARD_PKG = DisplayConstants.GBOARD_PKG;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -79,8 +69,6 @@ public class MainActivity extends Activity {
     private final List<AppEntry> apps = new ArrayList<>();
     private final List<CardViews> cardViews = new ArrayList<>();
 
-    private static final int REQ_PICK_XAPK = 4101;
-    private static final int REQ_PICK_CLONE_APK = 4102;
     private static final int TAB_HOME = 0;
     private static final int TAB_APPS = 1;
     private static final int TAB_MULTI = 2;
@@ -90,7 +78,6 @@ public class MainActivity extends Activity {
 
     private View rootLayout;
     private LinearLayout listContainer;
-    private TextView tvHomeTitle;
     private TextView tvSubtitle;
     private TextView tvSuiteSubtitle;
     private TextView tvHomeFooter;
@@ -115,7 +102,6 @@ public class MainActivity extends Activity {
     private volatile boolean rootChecked = false;
     private volatile boolean rootAvailable = false;
     private volatile boolean batchRunning = false;
-    private AlertDialog activeDisplayDialog = null;
     private AlertDialog activeConfirmDialog = null;
 
     private static class CardViews {
@@ -154,7 +140,6 @@ public class MainActivity extends Activity {
         }
 
         listContainer = findViewById(R.id.list_container);
-        tvHomeTitle = findViewById(R.id.tv_home_title);
         tvSubtitle = findViewById(R.id.tv_subtitle);
         tvSuiteSubtitle = findViewById(R.id.tv_suite_subtitle);
         tvHomeFooter = findViewById(R.id.tv_home_footer);
@@ -243,7 +228,7 @@ public class MainActivity extends Activity {
                                      int customW, int customH, int customDpi,
                                      int rotationMode, Button triggerButton) {
                 applyDisplayPresetAndRotation(prev, preset, customW, customH, customDpi,
-                        rotationMode, null, triggerButton);
+                        rotationMode, triggerButton);
             }
         });
         aboutTab = new AboutTab(this, tabViews[TAB_ABOUT]);
@@ -251,7 +236,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.tile_clone).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                ApkCloner.showSourceDialog(MainActivity.this, REQ_PICK_CLONE_APK, new ApkCloner.OnCompleteListener() {
+                ApkCloner.showSourceDialog(MainActivity.this, new ApkCloner.OnCompleteListener() {
                     @Override
                     public void onComplete(boolean success) {
                         if (success) refreshAllAfterPackageChange();
@@ -542,26 +527,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_PICK_XAPK && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            XapkInstaller.showDialogForUri(this, data.getData(), new XapkInstaller.OnCompleteListener() {
-                @Override
-                public void onComplete(boolean success) {
-                    if (success) refreshAllAfterPackageChange();
-                }
-            });
-        } else if (requestCode == REQ_PICK_CLONE_APK && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            ApkCloner.showCloneDialog(this, data.getData(), null, new ApkCloner.OnCompleteListener() {
-                @Override
-                public void onComplete(boolean success) {
-                    if (success) refreshAllAfterPackageChange();
-                }
-            });
-        }
-    }
-
-    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt(KEY_STATE_TAB, activeTab);
@@ -631,9 +596,6 @@ public class MainActivity extends Activity {
         updateSubtitle();
         if (multiTab != null) multiTab.onOrientationChanged();
         if (displayTab != null) displayTab.onOrientationChanged();
-        if (activeDisplayDialog != null && activeDisplayDialog.isShowing()) {
-            applyResponsiveDialogWidth(activeDisplayDialog);
-        }
         if (activeConfirmDialog != null && activeConfirmDialog.isShowing()) {
             applyResponsiveDialogWidth(activeConfirmDialog);
         }
@@ -857,7 +819,6 @@ public class MainActivity extends Activity {
                                                final int customH,
                                                final int customDpi,
                                                final int rotationMode,
-                                               final AlertDialog sourceDialog,
                                                final Button btnApply) {
         executor.execute(new Runnable() {
             @Override
@@ -960,15 +921,9 @@ public class MainActivity extends Activity {
                             toast("Rotation failed: " + rotRes.message);
                         }
 
-                        try {
-                            if (sourceDialog != null && sourceDialog.isShowing()) {
-                                sourceDialog.dismiss();
-                            }
-                        } catch (Exception ignored) {
-                        }
                         if (displayTab != null) displayTab.refresh();
                         if (dispRes.instant && finalChangedResolution) {
-                            showConfirmRevertDialog(prev, preset, targetW, targetH, targetDpi, dispRes.method);
+                            showConfirmRevertDialog(prev, preset, targetW, targetH, targetDpi);
                         } else {
                             DisplayHelper.saveDisplayPreset(MainActivity.this, preset, targetW, targetH, targetDpi);
                             String rotLabel = rotationMode == DisplayHelper.ROTATION_LANDSCAPE
@@ -1022,8 +977,7 @@ public class MainActivity extends Activity {
             int newW = Integer.parseInt(parts[4]);
             int newH = Integer.parseInt(parts[5]);
             int newDpi = Integer.parseInt(parts[6]);
-            String method = parts[7];
-            showConfirmRevertDialog(prev, preset, newW, newH, newDpi, method);
+            showConfirmRevertDialog(prev, preset, newW, newH, newDpi);
         } catch (Throwable t) {
             clearPendingDisplayConfirm();
         }
@@ -1031,8 +985,7 @@ public class MainActivity extends Activity {
 
     private void showConfirmRevertDialog(final DisplayHelper.DisplayState prev,
                                          final int preset,
-                                         final int newW, final int newH, final int newDpi,
-                                         final String method) {
+                                         final int newW, final int newH, final int newDpi) {
         if (isFinishing() || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) {
             return;
         }
@@ -1155,7 +1108,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     try {
                         String repoUrl = "https://github.com/" + app.repo;
-                        String tag = AboutTab.fetchLatestReleaseTag(repoUrl, "Toolbox/1.0");
+                        String tag = HttpHelper.fetchLatestReleaseTag(repoUrl, USER_AGENT);
                         if (tag != null && !tag.isEmpty()) {
                             app.latestTag = tag;
                             app.downloadUrl = repoUrl + "/releases/download/" + tag + "/" + app.assetName;
@@ -1197,7 +1150,7 @@ public class MainActivity extends Activity {
             if (rootChecked && rootAvailable) {
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(base + " · Root");
                 int start = sb.length() - 4;
-                sb.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#2ECC71")),
+                sb.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#30D158")),
                         start, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
                         start, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1294,7 +1247,7 @@ public class MainActivity extends Activity {
                 }
                 if (alreadyApplied) {
                     cv.action.setBackgroundResource(R.drawable.bg_pill_applied);
-                    cv.action.setTextColor(Color.parseColor("#2ECC71"));
+                    cv.action.setTextColor(Color.parseColor("#30D158"));
                 } else {
                     cv.action.setBackgroundResource(R.drawable.bg_btn_outline);
                     cv.action.setTextColor(Color.parseColor("#F3F4F6"));
@@ -1346,7 +1299,7 @@ public class MainActivity extends Activity {
             btnInstallAll.setText("Install / Update All (" + pendingCount + ")");
         } else {
             btnInstallAll.setBackgroundColor(Color.TRANSPARENT);
-            btnInstallAll.setTextColor(Color.parseColor("#2ECC71"));
+            btnInstallAll.setTextColor(Color.parseColor("#30D158"));
             btnInstallAll.setText("All Up to Date");
         }
         btnRefresh.setEnabled(!batchRunning);
@@ -1429,13 +1382,14 @@ public class MainActivity extends Activity {
         File apkFile = new File(ApkFileProvider.getApkDir(this), app.assetName);
 
         try {
-            HttpURLConnection conn = openConnectionWithRedirects(app.downloadUrl);
+            HttpURLConnection conn = HttpHelper.openConnectionWithRedirects(
+                    app.downloadUrl, USER_AGENT, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
             int code = conn.getResponseCode();
             if (code != 200) {
                 conn.disconnect();
                 throw new Exception("HTTP " + code);
             }
-            long totalBytes = conn.getContentLength();
+            long totalBytes = HttpHelper.getContentLengthCompat(conn);
             if (totalBytes <= 0 && app.assetSize > 0) {
                 totalBytes = app.assetSize;
             }
@@ -1447,8 +1401,11 @@ public class MainActivity extends Activity {
                 int read;
                 int lastPct = -1;
                 while ((read = is.read(buf)) != -1) {
-                    fos.write(buf, 0, read);
                     downloaded += read;
+                    if (downloaded > HttpHelper.MAX_APK_BYTES) {
+                        throw new Exception("Download exceeded size limit");
+                    }
+                    fos.write(buf, 0, read);
                     if (totalBytes > 0) {
                         int pct = (int) Math.min(100, (downloaded * 100L) / totalBytes);
                         if (pct != lastPct) {
@@ -1467,6 +1424,18 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     toast("Failed to download " + app.name + ": " + e.getMessage());
+                }
+            });
+            return false;
+        }
+
+        if (!RootInstaller.verifySameSigner(this, apkFile)) {
+            apkFile.delete();
+            setProgress(app, false, 0, "");
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    toast("Signature mismatch — blocked " + app.name);
                 }
             });
             return false;
@@ -1503,24 +1472,11 @@ public class MainActivity extends Activity {
     }
 
     private void launchManualInstaller(File apkFile) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+        HttpHelper.InstallerResult result = HttpHelper.launchManualInstaller(this, apkFile);
+        if (result == HttpHelper.InstallerResult.NEED_PERMISSION) {
             toast("Allow \"Install unknown apps\" and try again");
-            Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + getPackageName()));
-            try {
-                startActivity(permIntent);
-            } catch (Exception ignored) {
-            }
-            return;
-        }
-        try {
-            Uri uri = ApkFileProvider.getUriForFile(apkFile);
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(uri, "application/vnd.android.package-archive");
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(intent);
-        } catch (Exception e) {
-            toast("Failed to open installer: " + e.getMessage());
+        } else if (result == HttpHelper.InstallerResult.FAILED) {
+            toast("Failed to open installer");
         }
     }
 
@@ -1859,67 +1815,5 @@ public class MainActivity extends Activity {
 
     private void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
-    }
-
-    private static HttpURLConnection openConnection(String urlStr) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        conn.setReadTimeout(READ_TIMEOUT_MS);
-        conn.setInstanceFollowRedirects(true);
-        conn.setRequestProperty("User-Agent", USER_AGENT);
-        conn.setRequestProperty("Accept", "application/vnd.github+json");
-        return conn;
-    }
-
-    private static boolean isAllowedDownloadUrl(URL u) {
-        if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
-        String h = u.getHost();
-        if (h == null) return false;
-        String low = h.toLowerCase(java.util.Locale.US);
-        return low.equals("github.com")
-                || low.equals("api.github.com")
-                || low.equals("objects.githubusercontent.com")
-                || low.endsWith(".githubusercontent.com");
-    }
-
-    private static HttpURLConnection openConnectionWithRedirects(String urlStr) throws Exception {
-        String current = urlStr;
-        for (int i = 0; i < 6; i++) {
-            URL target = new URL(current);
-            if (!isAllowedDownloadUrl(target)) {
-                throw new Exception("Blocked untrusted download URL");
-            }
-            HttpURLConnection conn = (HttpURLConnection) target.openConnection();
-            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            conn.setReadTimeout(READ_TIMEOUT_MS);
-            conn.setInstanceFollowRedirects(false);
-            conn.setRequestProperty("User-Agent", USER_AGENT);
-            int code = conn.getResponseCode();
-            if (code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == HttpURLConnection.HTTP_MOVED_TEMP
-                    || code == HttpURLConnection.HTTP_SEE_OTHER
-                    || code == 307 || code == 308) {
-                String loc = conn.getHeaderField("Location");
-                conn.disconnect();
-                if (loc == null || loc.isEmpty()) {
-                    throw new Exception("Empty redirect");
-                }
-                current = new URL(target, loc).toString();
-                continue;
-            }
-            return conn;
-        }
-        throw new Exception("Too many redirects");
-    }
-
-    private static String readStream(InputStream is) throws Exception {
-        StringBuilder sb = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                sb.append(line);
-            }
-        }
-        return sb.toString();
     }
 }

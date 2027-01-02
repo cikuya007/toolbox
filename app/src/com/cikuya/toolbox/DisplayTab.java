@@ -37,20 +37,20 @@ final class DisplayTab {
                           int rotationMode, Button triggerButton);
     }
 
-    private static final int PRESET_DEFAULT = 0;
-    private static final int PRESET_FHD = 1;
-    private static final int PRESET_2K = 2;
-    private static final int PRESET_CUSTOM = 3;
-    private static final int PRESET_4K = 4;
-    private static final int FHD_WIDTH = 1080;
-    private static final int FHD_HEIGHT = 1920;
-    private static final int FHD_DPI = 240;
-    private static final int QHD_WIDTH = 1440;
-    private static final int QHD_HEIGHT = 2560;
-    private static final int QHD_DPI = 320;
-    private static final int UHD_WIDTH = 2160;
-    private static final int UHD_HEIGHT = 3840;
-    private static final int UHD_DPI = 480;
+    private static final int PRESET_DEFAULT = DisplayConstants.PRESET_DEFAULT;
+    private static final int PRESET_FHD = DisplayConstants.PRESET_FHD;
+    private static final int PRESET_2K = DisplayConstants.PRESET_2K;
+    private static final int PRESET_CUSTOM = DisplayConstants.PRESET_CUSTOM;
+    private static final int PRESET_4K = DisplayConstants.PRESET_4K;
+    private static final int FHD_WIDTH = DisplayConstants.FHD_WIDTH;
+    private static final int FHD_HEIGHT = DisplayConstants.FHD_HEIGHT;
+    private static final int FHD_DPI = DisplayConstants.FHD_DPI;
+    private static final int QHD_WIDTH = DisplayConstants.QHD_WIDTH;
+    private static final int QHD_HEIGHT = DisplayConstants.QHD_HEIGHT;
+    private static final int QHD_DPI = DisplayConstants.QHD_DPI;
+    private static final int UHD_WIDTH = DisplayConstants.UHD_WIDTH;
+    private static final int UHD_HEIGHT = DisplayConstants.UHD_HEIGHT;
+    private static final int UHD_DPI = DisplayConstants.UHD_DPI;
 
     private final Activity activity;
     private final Host host;
@@ -453,7 +453,7 @@ final class DisplayTab {
         for (int i = 0; i < presetButtons.length; i++) {
             boolean active = (presetValues[i] == selectedPreset);
             presetButtons[i].setBackgroundResource(active ? R.drawable.bg_pill_root : R.drawable.bg_pill_std);
-            presetButtons[i].setTextColor(Color.parseColor(active ? "#2ECC71" : "#8A909E"));
+            presetButtons[i].setTextColor(Color.parseColor(active ? "#30D158" : "#8A909E"));
         }
         int customVis = (selectedPreset == PRESET_CUSTOM) ? View.VISIBLE : View.GONE;
         layoutCustom.setVisibility(customVis);
@@ -463,7 +463,7 @@ final class DisplayTab {
         for (int i = 0; i < rotButtons.length; i++) {
             boolean active = (rotModes[i] == selectedRotation);
             rotButtons[i].setBackgroundResource(active ? R.drawable.bg_pill_root : R.drawable.bg_pill_std);
-            rotButtons[i].setTextColor(Color.parseColor(active ? "#2ECC71" : "#8A909E"));
+            rotButtons[i].setTextColor(Color.parseColor(active ? "#30D158" : "#8A909E"));
         }
     }
 }

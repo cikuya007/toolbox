@@ -17,7 +17,6 @@
 package com.cikuya.terminal.util;
 
 import com.cikuya.terminal.R;
-import com.cikuya.terminal.compat.AndroidCompat;
 
 import android.content.SharedPreferences;
 import android.content.res.Resources;

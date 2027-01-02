@@ -5,8 +5,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -26,14 +24,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
@@ -48,7 +41,6 @@ final class AboutTab {
     private static final String PREFS_NAME = "toolbox_prefs";
     private static final String KEY_NOTIFY_UPDATES = "notify_toolbox_updates";
     private static final String REPO_URL = "https://github.com/cikuya007/toolbox";
-    private static final String RELEASES_API = "https://api.github.com/repos/cikuya007/toolbox/releases/latest";
     private static final String NOTIF_CHANNEL_ID = "toolbox_updates";
     private static final int NOTIF_ID_UPDATE = 2201;
 
@@ -88,7 +80,7 @@ final class AboutTab {
         tvVer.setText("Version " + currentVersion);
 
         if (Build.VERSION.SDK_INT >= 21) {
-            cbNotify.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#2ECC71")));
+            cbNotify.setButtonTintList(ColorStateList.valueOf(Color.parseColor("#30D158")));
         }
         SharedPreferences sp = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         boolean notifyEnabled = sp.getBoolean(KEY_NOTIFY_UPDATES, true);
@@ -142,39 +134,7 @@ final class AboutTab {
     }
 
     static String fetchLatestReleaseTag(String repoUrl, String userAgent) throws Exception {
-        HttpURLConnection conn = null;
-        try {
-            URL url = new URL(repoUrl + "/releases/latest");
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setRequestMethod("HEAD");
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(12000);
-            conn.setRequestProperty("User-Agent", userAgent);
-            int code = conn.getResponseCode();
-            if (code == HttpURLConnection.HTTP_MOVED_TEMP
-                    || code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == HttpURLConnection.HTTP_SEE_OTHER
-                    || code == 307 || code == 308) {
-                String loc = conn.getHeaderField("Location");
-                if (loc != null) {
-                    int idx = loc.indexOf("/releases/tag/");
-                    if (idx >= 0) {
-                        String t = loc.substring(idx + "/releases/tag/".length());
-                        int q = t.indexOf('?');
-                        if (q >= 0) t = t.substring(0, q);
-                        int h = t.indexOf('#');
-                        if (h >= 0) t = t.substring(0, h);
-                        t = t.trim();
-                        if (!t.isEmpty()) return t;
-                    }
-                }
-            }
-            if (code == 404) return null;
-            throw new java.io.IOException("HTTP " + code);
-        } finally {
-            if (conn != null) conn.disconnect();
-        }
+        return HttpHelper.fetchLatestReleaseTag(repoUrl, userAgent);
     }
 
     void checkForUpdates(final boolean silent) {
@@ -229,9 +189,10 @@ final class AboutTab {
                             }
                             latestVersion = remoteVer;
                             tvUpdateStatus.setText("Update available: v" + remoteVer + " (current v" + currentVersion + ")");
-                            tvUpdateStatus.setTextColor(Color.parseColor("#2ECC71"));
+                            tvUpdateStatus.setTextColor(Color.parseColor("#30D158"));
                             btnDownload.setText((pendingUpdateApk != null && pendingUpdateApk.exists()) ? "Install Update" : "Update Now");
                             btnDownload.setVisibility(View.VISIBLE);
+                            btnCheck.setVisibility(View.GONE);
                             if (silent && cbNotify.isChecked()) {
                                 showUpdateNotification(remoteVer);
                                 Toast.makeText(activity, "Toolbox update available: v" + remoteVer, Toast.LENGTH_LONG).show();
@@ -240,9 +201,10 @@ final class AboutTab {
                             latestVersion = null;
                             pendingUpdateApk = null;
                             tvUpdateStatus.setText("Up to date (v" + currentVersion + ")");
-                            tvUpdateStatus.setTextColor(Color.parseColor("#2ECC71"));
+                            tvUpdateStatus.setTextColor(Color.parseColor("#30D158"));
                             pbUpdate.setVisibility(View.GONE);
                             btnDownload.setVisibility(View.GONE);
+                            btnCheck.setVisibility(View.VISIBLE);
                         }
                     }
                 });
@@ -278,12 +240,12 @@ final class AboutTab {
 
                 try {
                     if (partFile.exists()) partFile.delete();
-                    conn = openConnectionWithRedirects(latestDownloadUrl);
+                    conn = HttpHelper.openConnectionWithRedirects(latestDownloadUrl, "Toolbox/" + currentVersion, 12000, 20000);
                     int code = conn.getResponseCode();
                     if (code != 200) {
                         err = "HTTP " + code;
                     } else {
-                        long total = conn.getContentLength();
+                        long total = HttpHelper.getContentLengthCompat(conn);
                         in = conn.getInputStream();
                         out = new FileOutputStream(partFile);
                         byte[] buf = new byte[16384];
@@ -291,8 +253,12 @@ final class AboutTab {
                         int lastPct = -1;
                         int n;
                         while ((n = in.read(buf)) != -1) {
-                            out.write(buf, 0, n);
                             readTotal += n;
+                            if (readTotal > HttpHelper.MAX_APK_BYTES) {
+                                err = "Download exceeded size limit";
+                                break;
+                            }
+                            out.write(buf, 0, n);
                             if (total > 0) {
                                 final int pct = (int) Math.min(100, (readTotal * 100L) / total);
                                 if (pct != lastPct) {
@@ -310,7 +276,9 @@ final class AboutTab {
                         out.flush();
                         out.close();
                         out = null;
-                        if (readTotal < 50 * 1024) {
+                        if (err != null) {
+                            partFile.delete();
+                        } else if (readTotal < 50 * 1024) {
                             err = "Incomplete download";
                         } else {
                             if (outFile.exists()) outFile.delete();
@@ -362,6 +330,23 @@ final class AboutTab {
         executor.execute(new Runnable() {
             @Override
             public void run() {
+                if (!RootInstaller.verifySameSigner(activity, apkFile)) {
+                    apkFile.delete();
+                    pendingUpdateApk = null;
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            pbUpdate.setVisibility(View.GONE);
+                            btnDownload.setVisibility(View.GONE);
+                            btnCheck.setVisibility(View.VISIBLE);
+                            btnCheck.setEnabled(true);
+                            tvUpdateStatus.setText("Signature mismatch — update blocked");
+                            tvUpdateStatus.setTextColor(Color.parseColor("#EF4444"));
+                            Toast.makeText(activity, "Update signature mismatch — blocked", Toast.LENGTH_LONG).show();
+                        }
+                    });
+                    return;
+                }
                 final boolean useRoot = RootInstaller.checkRootIfAllowed(activity);
                 if (useRoot) {
                     String src = RootInstaller.shellQuote(apkFile.getAbsolutePath());
@@ -396,7 +381,7 @@ final class AboutTab {
                         public void run() {
                             if (res.success) {
                                 tvUpdateStatus.setText("Installing " + verLabel + "... Toolbox will restart.");
-                                tvUpdateStatus.setTextColor(Color.parseColor("#2ECC71"));
+                                tvUpdateStatus.setTextColor(Color.parseColor("#30D158"));
                                 btnDownload.setText("Installing...");
                                 Toast.makeText(activity, "Installing " + verLabel + "...", Toast.LENGTH_LONG).show();
                             } else {
@@ -421,68 +406,19 @@ final class AboutTab {
     }
 
     private void launchManualInstaller(File apkFile) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && !activity.getPackageManager().canRequestPackageInstalls()) {
+        HttpHelper.InstallerResult result = HttpHelper.launchManualInstaller(activity, apkFile);
+        if (result == HttpHelper.InstallerResult.NEED_PERMISSION) {
             tvUpdateStatus.setText("Allow \"Install unknown apps\", then tap Install Update");
             tvUpdateStatus.setTextColor(Color.parseColor("#F59E0B"));
             Toast.makeText(activity, "Allow \"Install unknown apps\" and tap Install Update", Toast.LENGTH_LONG).show();
-            try {
-                Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + activity.getPackageName()));
-                activity.startActivity(permIntent);
-            } catch (Exception ignored) {
-            }
-            return;
-        }
-        try {
-            Uri uri = ApkFileProvider.getUriForFile(apkFile);
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(uri, "application/vnd.android.package-archive");
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            activity.startActivity(intent);
+        } else if (result == HttpHelper.InstallerResult.OPENED) {
             tvUpdateStatus.setText("Installer opened. Tap Update to finish.");
-            tvUpdateStatus.setTextColor(Color.parseColor("#2ECC71"));
-        } catch (Exception e) {
+            tvUpdateStatus.setTextColor(Color.parseColor("#30D158"));
+        } else {
             tvUpdateStatus.setText("Failed to open installer");
             tvUpdateStatus.setTextColor(Color.parseColor("#F59E0B"));
-            Toast.makeText(activity, "Failed to open installer: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, "Failed to open installer", Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private static boolean isAllowedDownloadUrl(URL u) {
-        if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
-        String h = u.getHost();
-        if (h == null) return false;
-        String low = h.toLowerCase(java.util.Locale.US);
-        return low.equals("github.com")
-                || low.equals("api.github.com")
-                || low.equals("objects.githubusercontent.com")
-                || low.endsWith(".githubusercontent.com");
-    }
-
-    private HttpURLConnection openConnectionWithRedirects(String urlStr) throws Exception {
-        String current = urlStr;
-        for (int i = 0; i < 6; i++) {
-            URL target = new URL(current);
-            if (!isAllowedDownloadUrl(target)) {
-                throw new Exception("Blocked untrusted download URL");
-            }
-            HttpURLConnection conn = (HttpURLConnection) target.openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(12000);
-            conn.setReadTimeout(20000);
-            conn.setRequestProperty("User-Agent", "Toolbox/" + currentVersion);
-            int code = conn.getResponseCode();
-            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                String loc = conn.getHeaderField("Location");
-                conn.disconnect();
-                if (loc == null || loc.isEmpty()) throw new Exception("Invalid redirect");
-                current = new URL(target, loc).toString();
-                continue;
-            }
-            return conn;
-        }
-        throw new Exception("Too many redirects");
     }
 
     private void showUpdateNotification(String remoteVer) {
@@ -532,25 +468,7 @@ final class AboutTab {
     }
 
     private static boolean isNewerVersion(String remote, String local) {
-        String[] r = remote.split("\\.");
-        String[] l = local.split("\\.");
-        int len = Math.max(r.length, l.length);
-        for (int i = 0; i < len; i++) {
-            int rv = (i < r.length) ? parsePart(r[i]) : 0;
-            int lv = (i < l.length) ? parsePart(l[i]) : 0;
-            if (rv != lv) return rv > lv;
-        }
-        return false;
-    }
-
-    private static int parsePart(String s) {
-        String digits = s.replaceAll("[^0-9]", "");
-        if (digits.isEmpty()) return 0;
-        try {
-            return Integer.parseInt(digits);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        return HttpHelper.compareVersions(remote, local) > 0;
     }
 
     void destroy() {

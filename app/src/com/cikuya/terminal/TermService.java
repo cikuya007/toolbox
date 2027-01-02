@@ -17,17 +17,10 @@
 package com.cikuya.terminal;
 
 import android.app.Service;
-import android.content.IntentSender;
 import android.content.SharedPreferences;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.*;
 import android.content.Intent;
-import com.cikuya.terminal.Term;
 import android.preference.PreferenceManager;
-import android.text.TextUtils;
 import android.util.Log;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -39,11 +32,7 @@ import android.content.pm.ServiceInfo;
 import com.cikuya.terminal.emulatorview.TermSession;
 
 import com.cikuya.terminal.compat.ServiceForegroundCompat;
-import com.cikuya.terminal.libtermexec.v1.*;
 import com.cikuya.terminal.util.SessionList;
-import com.cikuya.terminal.util.TermSettings;
-
-import java.util.UUID;
 
 public class TermService extends Service implements TermSession.FinishCallback
 {
@@ -75,15 +64,8 @@ public class TermService extends Service implements TermSession.FinishCallback
 
     @Override
     public IBinder onBind(Intent intent) {
-        if (TermExec.SERVICE_ACTION_V1.equals(intent.getAction())) {
-            Log.i("TermService", "Outside process called onBind()");
-
-            return new RBinder();
-        } else {
-            Log.i("TermService", "Activity called onBind()");
-
-            return mTSBinder;
-        }
+        Log.i("TermService", "Activity called onBind()");
+        return mTSBinder;
     }
 
     @Override
@@ -177,109 +159,5 @@ public class TermService extends Service implements TermSession.FinishCallback
 
     public void onSessionFinish(TermSession session) {
         mTermSessions.remove(session);
-    }
-
-    private final class RBinder extends ITerminal.Stub {
-        private static final int MAX_BOUND_SESSIONS = 16;
-
-        @Override
-        public IntentSender startSession(final ParcelFileDescriptor pseudoTerminalMultiplexerFd,
-                                         final ResultReceiver callback) {
-            if (pseudoTerminalMultiplexerFd == null || callback == null) {
-                return null;
-            }
-            if (mTermSessions.size() >= MAX_BOUND_SESSIONS) {
-                return null;
-            }
-            final String sessionHandle = UUID.randomUUID().toString();
-
-            // distinct Intent Uri and PendingIntent requestCode must be sufficient to avoid collisions
-            final Intent switchIntent = new Intent(RemoteInterface.PRIVACT_OPEN_NEW_WINDOW)
-                    .setClassName(getPackageName(), RemoteInterface.PRIVACT_ACTIVITY_ALIAS)
-                    .setData(Uri.parse(sessionHandle))
-                    .addCategory(Intent.CATEGORY_DEFAULT)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(RemoteInterface.PRIVEXTRA_TARGET_WINDOW, sessionHandle);
-
-            int piFlags = 0;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                piFlags |= PendingIntent.FLAG_IMMUTABLE;
-            }
-            final PendingIntent result = PendingIntent.getActivity(getApplicationContext(), sessionHandle.hashCode(),
-                    switchIntent, piFlags);
-
-            final PackageManager pm = getPackageManager();
-            final String[] pkgs = pm.getPackagesForUid(getCallingUid());
-            if (pkgs == null || pkgs.length == 0)
-                return null;
-
-            for (String packageName:pkgs) {
-                try {
-                    final PackageInfo pkgInfo = pm.getPackageInfo(packageName, 0);
-
-                    final ApplicationInfo appInfo = pkgInfo.applicationInfo;
-                    if (appInfo == null)
-                        continue;
-
-                    final CharSequence label = pm.getApplicationLabel(appInfo);
-
-                    if (!TextUtils.isEmpty(label)) {
-                        final String niceName = label.toString();
-
-                        new Handler(Looper.getMainLooper()).post(new Runnable() {
-                            @Override
-                            public void run() {
-                                GenericTermSession session = null;
-                                try {
-                                    final TermSettings settings = new TermSettings(getResources(),
-                                            PreferenceManager.getDefaultSharedPreferences(getApplicationContext()));
-
-                                    session = new BoundSession(pseudoTerminalMultiplexerFd, settings, niceName);
-
-                                    mTermSessions.add(session);
-
-                                    session.setHandle(sessionHandle);
-                                    session.setFinishCallback(new RBinderCleanupCallback(result, callback));
-                                    session.setTitle("");
-
-                                    session.initializeEmulator(80, 24);
-                                } catch (Exception whatWentWrong) {
-                                    Log.e("TermService", "Failed to bootstrap AIDL session: "
-                                            + whatWentWrong.getMessage());
-
-                                    if (session != null)
-                                        session.finish();
-                                }
-                            }
-                        });
-
-                        return result.getIntentSender();
-                    }
-                } catch (PackageManager.NameNotFoundException ignore) {}
-            }
-
-            return null;
-        }
-    }
-
-    private final class RBinderCleanupCallback implements TermSession.FinishCallback {
-        private final PendingIntent result;
-        private final ResultReceiver callback;
-
-        public RBinderCleanupCallback(PendingIntent result, ResultReceiver callback) {
-            this.result = result;
-            this.callback = callback;
-        }
-
-        @Override
-        public void onSessionFinish(TermSession session) {
-            result.cancel();
-
-            if (callback != null) {
-                callback.send(0, new Bundle());
-            }
-
-            mTermSessions.remove(session);
-        }
     }
 }

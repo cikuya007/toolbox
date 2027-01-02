@@ -11,7 +11,6 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -20,7 +19,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-import android.provider.OpenableColumns;
 import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -73,7 +71,6 @@ final class ApkCloner {
     static final String GLOBAL_KEY_CLONE_FOLDERS = "cikuya_clone_folders";
     private static final int SOURCE_STORAGE = 0;
     private static final int SOURCE_INSTALLED = 1;
-    private static int lastPickRequestCode = 4102;
     private static int lastSourceMode = SOURCE_INSTALLED;
 
     private static boolean isBlacklistedPackage(String pkg) {
@@ -95,7 +92,6 @@ final class ApkCloner {
         String deviceAbis;
         boolean abiCompatible = true;
         boolean hasRoot;
-        boolean isSplitApp;
         boolean isGame;
         String error;
     }
@@ -126,18 +122,8 @@ final class ApkCloner {
     private ApkCloner() {
     }
 
-    static Intent buildApkPickerIntent() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        return intent;
-    }
-
-    static void showSourceDialog(final Activity activity, final int pickRequestCode,
-                                 final OnCompleteListener listener) {
+    static void showSourceDialog(final Activity activity, final OnCompleteListener listener) {
         if (activity == null || activity.isFinishing()) return;
-        lastPickRequestCode = pickRequestCode;
         final String[] options = {
                 "From Storage (.apk)",
                 "From Installed Apps"
@@ -148,7 +134,7 @@ final class ApkCloner {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (which == 0) {
-                            openStoragePicker(activity, pickRequestCode, listener);
+                            openStoragePicker(activity, listener);
                         } else {
                             showInstalledAppsPicker(activity, listener);
                         }
@@ -158,15 +144,13 @@ final class ApkCloner {
                 .show();
     }
 
-    private static void openStoragePicker(final Activity activity, final int pickRequestCode,
-                                          final OnCompleteListener listener) {
+    private static void openStoragePicker(final Activity activity, final OnCompleteListener listener) {
         lastSourceMode = SOURCE_STORAGE;
-        lastPickRequestCode = pickRequestCode;
         LocalFilePicker.showPackages(activity, "Select APK to Clone", new String[]{".apk"},
                 new LocalFilePicker.OnFilePickedListener() {
                     @Override
                     public void onFilePicked(File file, boolean isTempCopy) {
-                        showCloneDialog(activity, null, file.getAbsolutePath(), listener);
+                        showCloneDialog(activity, file.getAbsolutePath(), listener);
                     }
                 });
     }
@@ -291,16 +275,16 @@ final class ApkCloner {
                                     Toast.LENGTH_LONG).show();
                             return;
                         }
-                        showCloneDialog(activity, null, ai.sourceDir, listener);
+                        showCloneDialog(activity, ai.sourceDir, listener);
                     }
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
     }
 
-    static void showCloneDialog(final Activity activity, final Uri sourceUri,
-                                final String sourcePath, final OnCompleteListener listener) {
-        if (activity == null || (sourceUri == null && sourcePath == null)) return;
+    static void showCloneDialog(final Activity activity, final String sourcePath,
+                                final OnCompleteListener listener) {
+        if (activity == null || sourcePath == null) return;
 
         final View view = LayoutInflater.from(activity).inflate(R.layout.dialog_clone, null);
         final TextView tvTitle = view.findViewById(R.id.tv_clone_title);
@@ -330,13 +314,11 @@ final class ApkCloner {
         final boolean[] cancelled = {false};
         final boolean[] working = {false};
         final CloneSummary[] summaryHolder = {null};
-        final File[] stagedSourceHolder = {null};
 
         btnCancel.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 cancelled[0] = true;
-                cleanupTempFile(stagedSourceHolder[0]);
                 dialog.dismiss();
             }
         });
@@ -352,21 +334,9 @@ final class ApkCloner {
         EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
-                File apkFile;
-                boolean staged = false;
                 try {
-                    if (sourcePath != null) {
-                        apkFile = new File(sourcePath);
-                    } else {
-                        apkFile = stageUriToTemp(activity, sourceUri);
-                        staged = true;
-                        stagedSourceHolder[0] = apkFile;
-                    }
-                    final CloneSummary info = inspectApk(activity, apkFile, sourceUri);
-                    if (cancelled[0] && staged) {
-                        cleanupTempFile(apkFile);
-                        return;
-                    }
+                    File apkFile = new File(sourcePath);
+                    final CloneSummary info = inspectApk(activity, apkFile);
                     MAIN.post(new Runnable() {
                         @Override
                         public void run() {
@@ -400,7 +370,7 @@ final class ApkCloner {
                                 tvProt.setTextColor(Color.parseColor("#EF4444"));
                             } else {
                                 tvProt.setText("Protection: No Detected");
-                                tvProt.setTextColor(Color.parseColor("#2ECC71"));
+                                tvProt.setTextColor(Color.parseColor("#30D158"));
                             }
 
                             if (!info.abiCompatible) {
@@ -476,7 +446,7 @@ final class ApkCloner {
                 EXECUTOR.execute(new Runnable() {
                     @Override
                     public void run() {
-                        File srcFile = (sourcePath != null) ? new File(sourcePath) : stagedSourceHolder[0];
+                        File srcFile = new File(sourcePath);
                         File unsignedOut = new File(activity.getCacheDir(), "clone_unsigned_" + System.currentTimeMillis() + ".apk");
                         File signedOut = new File(activity.getCacheDir(), "clone_signed_" + System.currentTimeMillis() + ".apk");
                         String err = null;
@@ -513,8 +483,6 @@ final class ApkCloner {
                         } finally {
                             cleanupTempFile(unsignedOut);
                             cleanupTempFile(signedOut);
-                            cleanupTempFile(stagedSourceHolder[0]);
-                            stagedSourceHolder[0] = null;
                         }
 
                         final boolean success = (err == null);
@@ -536,7 +504,7 @@ final class ApkCloner {
                                     if (lastSourceMode == SOURCE_INSTALLED) {
                                         showInstalledAppsPicker(activity, listener);
                                     } else {
-                                        openStoragePicker(activity, lastPickRequestCode, listener);
+                                        openStoragePicker(activity, listener);
                                     }
                                 }
                             }
@@ -550,11 +518,11 @@ final class ApkCloner {
         btnInstall.setOnClickListener(startAction);
     }
 
-    private static CloneSummary inspectApk(Activity activity, File apkFile, Uri sourceUri) {
+    private static CloneSummary inspectApk(Activity activity, File apkFile) {
         CloneSummary info = new CloneSummary();
         info.hasRoot = RootInstaller.checkRootIfAllowed(activity);
         info.totalBytes = apkFile.length();
-        info.fileName = (sourceUri != null) ? queryDisplayName(activity, sourceUri) : apkFile.getName();
+        info.fileName = apkFile.getName();
 
         String[] deviceAbis = XapkInstaller.getDeviceAbis();
         info.deviceAbis = XapkInstaller.joinStrings(deviceAbis);
@@ -664,6 +632,7 @@ final class ApkCloner {
                                      ProgressBar pb, TextView tvStatus) throws Exception {
         ZipFile zf = null;
         FileOutputStream fos = null;
+        File payloadTemp = null;
         try {
             zf = new ZipFile(srcApk);
             int totalEntries = zf.size();
@@ -711,7 +680,7 @@ final class ApkCloner {
                 long uncompSize;
                 long compSize;
                 byte[] payload;
-                File payloadTemp = null;
+                payloadTemp = null;
                 boolean streamDirect = false;
 
                 if (overrideData != null) {
@@ -786,7 +755,8 @@ final class ApkCloner {
                         }
                     } finally {
                         closeQuietly(pis);
-                        payloadTemp.delete();
+                        cleanupTempFile(payloadTemp);
+                        payloadTemp = null;
                     }
                 }
 
@@ -816,6 +786,7 @@ final class ApkCloner {
             ApkSignerV2.SigningIdentity id = ApkSignerV2.loadOrCreateIdentity(activity);
             ApkSignerV2.signV2(unsignedOut, signedOut, id);
         } finally {
+            cleanupTempFile(payloadTemp);
             closeQuietly(fos);
             closeQuietly(zf);
         }
@@ -1024,38 +995,6 @@ final class ApkCloner {
 
     private static boolean isValidPackageName(String pkg) {
         return pkg != null && pkg.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+");
-    }
-
-    private static File stageUriToTemp(Activity activity, Uri uri) throws Exception {
-        File tmp = new File(activity.getCacheDir(), "clone_src_" + System.currentTimeMillis() + ".apk");
-        InputStream in = activity.getContentResolver().openInputStream(uri);
-        if (in == null) throw new Exception("Unable to open selected file");
-        FileOutputStream out = new FileOutputStream(tmp);
-        try {
-            byte[] buf = new byte[BUF_SIZE];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.flush();
-        } finally {
-            closeQuietly(out);
-            closeQuietly(in);
-        }
-        return tmp;
-    }
-
-    private static String queryDisplayName(Activity activity, Uri uri) {
-        Cursor c = null;
-        try {
-            c = activity.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
-            if (c != null && c.moveToFirst()) {
-                int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (i >= 0 && !c.isNull(i)) return c.getString(i);
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            if (c != null) c.close();
-        }
-        return uri.getLastPathSegment();
     }
 
     private static final int MAX_METADATA_ENTRY_BYTES = 64 * 1024 * 1024;
